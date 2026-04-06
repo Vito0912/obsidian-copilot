@@ -1,6 +1,7 @@
 import { Embeddings } from "@langchain/core/embeddings";
 import { App, Notice } from "obsidian";
-import { logInfo, logWarn } from "@/logger";
+import { CustomError } from "@/error";
+import { logError, logInfo, logWarn } from "@/logger";
 import { MiyoClient, MiyoIndexedFileEntry } from "@/miyo/MiyoClient";
 import {
   getMiyoAbsolutePath,
@@ -44,7 +45,7 @@ export class MiyoIndexBackend implements SemanticIndexBackend {
     } catch (error) {
       logWarn(`Miyo backend initialization failed: ${error}`);
       new Notice(
-        "Failed to initialize Miyo backend. Check Miyo service discovery or folder setup."
+        "Failed to initialize Miyo backend. Check Miyo service discovery or folder setup.",
       );
     }
   }
@@ -145,7 +146,7 @@ export class MiyoIndexBackend implements SemanticIndexBackend {
     const response = await this.client.getDocumentsByPath(
       baseUrl,
       this.getFolderPath(),
-      absolutePath
+      absolutePath,
     );
     const docs = response.documents ?? [];
     return docs.map((doc) => this.fromMiyoDocument(path, doc));
@@ -158,7 +159,7 @@ export class MiyoIndexBackend implements SemanticIndexBackend {
    * @returns False because Miyo controls embeddings.
    */
   public async checkAndHandleEmbeddingModelChange(
-    _embeddingInstance?: Embeddings
+    _embeddingInstance?: Embeddings,
   ): Promise<boolean> {
     return false;
   }
@@ -329,7 +330,7 @@ export class MiyoIndexBackend implements SemanticIndexBackend {
       extension?: string;
       created_at?: string | number | null;
       nchars?: number;
-    }
+    },
   ): SemanticIndexDocument {
     const resolvedPath = doc.path ? this.toVaultPath(doc.path) : fallbackPath;
     const content = doc.chunk_text ?? "";

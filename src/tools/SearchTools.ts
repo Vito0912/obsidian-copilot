@@ -1,20 +1,18 @@
+import { z } from "zod";
 import { getStandaloneQuestion } from "@/chainUtils";
-import { TEXT_WEIGHT } from "@/constants";
-import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
+import { DEFAULT_MAX_SOURCE_CHUNKS, TEXT_WEIGHT } from "@/constants";
+import { getWebSearchCitationInstructions } from "@/LLMProviders/chainRunner/utils/citationUtils";
+import { deduplicateSources } from "@/LLMProviders/chainRunner/utils/toolExecution";
 import { hasSelfHostSearchKey, selfHostWebSearch } from "@/LLMProviders/selfHostServices";
 import { logInfo } from "@/logger";
 import { shouldUseMiyo } from "@/miyo/miyoUtils";
-import { isSelfHostModeValid } from "@/plusUtils";
 import { RetrieverFactory } from "@/search/RetrieverFactory";
-import { getSettings } from "@/settings/model";
-import { z } from "zod";
-import { deduplicateSources } from "@/LLMProviders/chainRunner/utils/toolExecution";
-import { createLangChainTool } from "./createLangChainTool";
-import { getWebSearchCitationInstructions } from "@/LLMProviders/chainRunner/utils/citationUtils";
-import { TieredLexicalRetriever } from "@/search/v3/TieredLexicalRetriever";
 import { FilterRetriever } from "@/search/v3/FilterRetriever";
-import { RETURN_ALL_LIMIT } from "@/search/v3/SearchCore";
 import { mergeFilterAndSearchResults } from "@/search/v3/mergeResults";
+import { RETURN_ALL_LIMIT } from "@/search/v3/SearchCore";
+import { TieredLexicalRetriever } from "@/search/v3/TieredLexicalRetriever";
+import { getSettings } from "@/settings/model";
+import { createLangChainTool } from "./createLangChainTool";
 
 /**
  * Query expansion data returned with search results.
@@ -68,7 +66,7 @@ const localSearchSchema = z.object({
   salientTerms: z
     .array(z.string())
     .describe(
-      "Keywords extracted from the user's query for BM25 full-text search. Must be from original query."
+      "Keywords extracted from the user's query for BM25 full-text search. Must be from original query.",
     ),
   timeRange: z
     .object({
@@ -124,7 +122,7 @@ async function performLexicalSearch({
   const effectiveMaxK = needsExpandedLimits ? RETURN_ALL_LIMIT : settings.maxSourceChunks;
 
   logInfo(
-    `lexicalSearch effectiveMaxK: ${effectiveMaxK} (expanded: ${needsExpandedLimits}), forceLexical: ${forceLexical}`
+    `lexicalSearch effectiveMaxK: ${effectiveMaxK} (expanded: ${needsExpandedLimits}), forceLexical: ${forceLexical}`,
   );
 
   // Convert QueryExpansionInfo to ExpandedQuery format (adding queries field)
@@ -220,11 +218,11 @@ async function performLexicalSearch({
   const taggedSearchResults = searchResults.map((doc) => mapDoc(doc, false));
 
   logInfo(
-    `lexicalSearch found ${taggedFilterResults.length} filter + ${taggedSearchResults.length} search documents for query: "${query}"`
+    `lexicalSearch found ${taggedFilterResults.length} filter + ${taggedSearchResults.length} search documents for query: "${query}"`,
   );
   if (timeRange) {
     logInfo(
-      `Time range search from ${new Date(timeRange.startTime).toISOString()} to ${new Date(timeRange.endTime).toISOString()}`
+      `Time range search from ${new Date(timeRange.startTime).toISOString()} to ${new Date(timeRange.endTime).toISOString()}`,
     );
   }
 
@@ -300,7 +298,7 @@ const semanticSearchTool = createLangChainTool({
     logInfo(`semanticSearch found ${documents.length} documents for query: "${query}"`);
     if (timeRange) {
       logInfo(
-        `Time range search from ${new Date(timeRange.startTime).toISOString()} to ${new Date(timeRange.endTime).toISOString()}`
+        `Time range search from ${new Date(timeRange.startTime).toISOString()} to ${new Date(timeRange.endTime).toISOString()}`,
       );
     }
 
@@ -417,7 +415,7 @@ async function performMiyoSearch({
   }
 
   logInfo(
-    `miyoSearch: ${filterDocs.length} filter + ${miyoDocs.length} miyo docs for query: "${query}"`
+    `miyoSearch: ${filterDocs.length} filter + ${miyoDocs.length} miyo docs for query: "${query}"`,
   );
 
   // Merge: filter results first, then Miyo results (deduped)
@@ -547,7 +545,7 @@ const webSearchSchema = z.object({
       z.object({
         role: z.enum(["user", "assistant"]),
         content: z.string(),
-      })
+      }),
     )
     .describe("Previous conversation turns for context (usually empty array)"),
 });
@@ -563,18 +561,15 @@ const webSearchTool = createLangChainTool({
       // Get standalone question considering chat history
       const standaloneQuestion = await getStandaloneQuestion(query, chatHistory);
 
-      let webContent: string;
-      let citations: string[];
-
-      if (isSelfHostModeValid() && hasSelfHostSearchKey()) {
-        const result = await selfHostWebSearch(standaloneQuestion);
-        webContent = result.content;
-        citations = result.citations;
-      } else {
-        const response = await BrevilabsClient.getInstance().webSearch(standaloneQuestion);
-        webContent = response.response.choices[0].message.content;
-        citations = response.response.citations || [];
+      if (!hasSelfHostSearchKey()) {
+        throw new Error(
+          "Web search requires a configured search provider (Firecrawl or Perplexity). Set an API key in settings.",
+        );
       }
+
+      const result = await selfHostWebSearch(standaloneQuestion);
+      const webContent = result.content;
+      const citations = result.citations;
 
       // Return structured JSON response for consistency with other tools
       // Format as an array of results like localSearch does

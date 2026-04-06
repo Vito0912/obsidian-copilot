@@ -1,9 +1,9 @@
+import { BookOpen, PencilLine } from "lucide-react";
 import * as React from "react";
-import { cn } from "@/lib/utils";
-import { Textarea } from "@/components/ui/textarea";
-import { PencilLine, BookOpen } from "lucide-react";
+import { MarkdownPreview } from "@/components/command-ui/markdown-preview";
 import { Button } from "@/components/ui/button";
-import { MarkdownPreview } from "./markdown-preview";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 type ContentState =
   | { type: "idle" }
@@ -55,10 +55,8 @@ export function ContentArea({
   const [isEditMode, setIsEditMode] = React.useState(false);
 
   // Determine if we should show the markdown preview
-  const isCompletedResult =
-    state.type === "result" && !state.isStreaming;
-  const showPreview =
-    !!renderMarkdown && isCompletedResult && !isEditMode;
+  const isCompletedResult = state.type === "result" && !state.isStreaming;
+  const showPreview = !!renderMarkdown && isCompletedResult && !isEditMode;
 
   // Reason: Reset to preview mode whenever a new generation starts.
   // This covers both type transitions (idle→loading) and same-type transitions
@@ -94,7 +92,8 @@ export function ContentArea({
 
   // Markdown preview mode
   if (showPreview && renderMarkdown) {
-    const previewContent = (editable && value !== undefined) ? value : (state as { text: string }).text;
+    const previewContent =
+      editable && value !== undefined ? value : (state as { text: string }).text;
     return (
       <div className={cn("tw-flex tw-min-h-0 tw-flex-1 tw-flex-col tw-px-4 tw-py-2", className)}>
         <div className="tw-relative tw-min-h-0 tw-flex-1 tw-overflow-auto tw-rounded-md tw-border tw-border-solid tw-px-3 tw-py-2">
@@ -137,7 +136,7 @@ export function ContentArea({
             className={cn(
               "tw-min-w-fit tw-overflow-auto tw-border-solid",
               "tw-absolute tw-inset-0 tw-w-full tw-resize-none tw-rounded-md tw-border tw-bg-transparent tw-py-2 tw-pl-3 tw-pr-8 tw-text-base tw-shadow-sm placeholder:tw-text-muted focus-visible:tw-outline-none focus-visible:tw-ring-1 focus-visible:tw-ring-ring disabled:tw-cursor-not-allowed disabled:tw-opacity-50 md:tw-text-sm",
-              isDisabled && "tw-cursor-default tw-opacity-70"
+              isDisabled && "tw-cursor-default tw-opacity-70",
             )}
           />
           {canSwitchToPreview && (
@@ -166,7 +165,7 @@ export function ContentArea({
         disabled={isDisabled}
         className={cn(
           "tw-min-h-[120px] tw-resize-y",
-          isDisabled && "tw-cursor-default tw-opacity-70"
+          isDisabled && "tw-cursor-default tw-opacity-70",
         )}
         style={{ minHeight }}
       />

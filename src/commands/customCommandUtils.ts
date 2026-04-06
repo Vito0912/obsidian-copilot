@@ -1,3 +1,4 @@
+import { Editor, Notice, normalizePath, TAbstractFile, TFile, Vault } from "obsidian";
 import {
   COPILOT_COMMAND_CONTEXT_MENU_ENABLED,
   COPILOT_COMMAND_CONTEXT_MENU_ORDER,
@@ -9,15 +10,15 @@ import {
   QUICK_COMMAND_CODE_BLOCK,
 } from "@/commands/constants";
 import { CustomCommand } from "@/commands/type";
-import { logWarn } from "@/logger";
-import { normalizePath, Notice, TAbstractFile, TFile, Vault, Editor } from "obsidian";
-import { getSettings } from "@/settings/model";
 import {
-  updateCachedCommands,
-  getCachedCustomCommands,
-  addPendingFileWrite,
-  removePendingFileWrite,
-} from "./state";
+  DEFAULT_SETTINGS,
+  NOTE_CONTEXT_PROMPT_TAG,
+  SELECTED_TEXT_TAG,
+  VARIABLE_NOTE_TAG,
+  VARIABLE_TAG,
+} from "@/constants";
+import { logWarn } from "@/logger";
+import { getSettings } from "@/settings/model";
 import { PromptSortStrategy } from "@/types";
 import {
   extractTemplateNoteFiles,
@@ -30,16 +31,16 @@ import {
 } from "@/utils";
 import { sortByStrategy } from "@/utils/recentUsageManager";
 import {
-  NOTE_CONTEXT_PROMPT_TAG,
-  SELECTED_TEXT_TAG,
-  VARIABLE_TAG,
-  VARIABLE_NOTE_TAG,
-} from "@/constants";
+  addPendingFileWrite,
+  getCachedCustomCommands,
+  removePendingFileWrite,
+  updateCachedCommands,
+} from "./state";
 
 export function validateCommandName(
   name: string,
   commands: CustomCommand[],
-  currentCommandName?: string
+  currentCommandName?: string,
 ): string | null {
   const trimmedName = name.trim();
 
@@ -55,7 +56,7 @@ export function validateCommandName(
     return null; // No change needed
   }
 
-  // eslint-disable-next-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: migrated from eslint suppression
   const invalidChars = /[#<>:"/\\|?*[\]^\x00-\x1F]/g;
   if (invalidChars.test(trimmedName)) {
     return 'Command name contains invalid characters. Avoid using: < > : " / \\ | ? * [ ] ^';
@@ -77,7 +78,7 @@ export function getCommandId(commandName: string) {
 }
 
 export function getCustomCommandsFolder(): string {
-  return normalizePath(getSettings().customPromptsFolder);
+  return normalizePath((getSettings() ?? DEFAULT_SETTINGS).customPromptsFolder);
 }
 
 export function getCommandFilePath(title: string): string {
@@ -166,7 +167,7 @@ export function sortCommandsByAlphabetical(commands: CustomCommand[]): CustomCom
  * Sort prompts of the slash commands based on the sort strategy.
  */
 export function sortSlashCommands(commands: CustomCommand[]): CustomCommand[] {
-  const sortStrategy = getSettings().promptSortStrategy;
+  const sortStrategy = (getSettings() ?? DEFAULT_SETTINGS).promptSortStrategy;
   switch (sortStrategy) {
     case PromptSortStrategy.TIMESTAMP:
       return sortCommandsByRecency(commands);
@@ -187,13 +188,13 @@ export function sortSlashCommands(commands: CustomCommand[]): CustomCommand[] {
 export async function processCommandPrompt(
   prompt: string,
   selectedText: string,
-  skipAppendingSelectedText = false
+  skipAppendingSelectedText = false,
 ) {
   const result = await processPrompt(
     prompt,
     selectedText,
     app.vault,
-    app.workspace.getActiveFile()
+    app.workspace.getActiveFile(),
   );
 
   const processedPrompt = result.processedPrompt;
@@ -264,7 +265,7 @@ interface VariableProcessingResult {
 async function extractVariablesFromPrompt(
   customPrompt: string,
   vault: Vault,
-  activeNote?: TFile | null
+  activeNote?: TFile | null,
 ): Promise<{ variablesMap: Map<string, string>; includedFiles: Set<TFile> }> {
   const variablesMap = new Map<string, string>();
   const includedFiles = new Set<TFile>();
@@ -301,7 +302,7 @@ async function extractVariablesFromPrompt(
         const content = await getFileContent(file, vault);
         if (content) {
           notesContent.push(
-            `<${VARIABLE_NOTE_TAG}>\n<path>${file.path}</path>\n## ${getFileName(file)}\n\n${content}\n</${VARIABLE_NOTE_TAG}>`
+            `<${VARIABLE_NOTE_TAG}>\n<path>${file.path}</path>\n## ${getFileName(file)}\n\n${content}\n</${VARIABLE_NOTE_TAG}>`,
           );
           variableResult.files.push(file);
         }
@@ -315,7 +316,7 @@ async function extractVariablesFromPrompt(
         const content = await getFileContent(file, vault);
         if (content) {
           notesContent.push(
-            `<${VARIABLE_NOTE_TAG}>\n<path>${file.path}</path>\n## ${getFileName(file)}\n\n${content}\n</${VARIABLE_NOTE_TAG}>`
+            `<${VARIABLE_NOTE_TAG}>\n<path>${file.path}</path>\n## ${getFileName(file)}\n\n${content}\n</${VARIABLE_NOTE_TAG}>`,
           );
           variableResult.files.push(file);
         }
@@ -357,9 +358,9 @@ export async function processPrompt(
   selectedText: string,
   vault: Vault,
   activeNote?: TFile | null,
-  skipEmptyBraces: boolean = false
+  skipEmptyBraces: boolean = false,
 ): Promise<ProcessedPromptResult> {
-  const settings = getSettings();
+  const settings = getSettings() ?? DEFAULT_SETTINGS;
   const includedFiles = new Set<TFile>();
 
   if (!settings.enableCustomPromptTemplating) {
@@ -377,7 +378,7 @@ export async function processPrompt(
   const { variablesMap, includedFiles: variableFiles } = await extractVariablesFromPrompt(
     customPrompt,
     vault,
-    activeNote
+    activeNote,
   );
   variableFiles.forEach((file) => includedFiles.add(file));
 
@@ -457,7 +458,7 @@ ${noteContent}
  */
 export function generateCopyCommandName(
   originalName: string,
-  existingCommands: CustomCommand[]
+  existingCommands: CustomCommand[],
 ): string {
   const baseName = `${originalName} (copy)`;
   let copyName = baseName;
@@ -480,7 +481,7 @@ export function getNextCustomCommandOrder(): number {
   const commands = getCachedCustomCommands();
   const lastOrder = commands.reduce(
     (prev: number, curr: CustomCommand) => (prev > curr.order ? prev : curr.order),
-    0
+    0,
   );
   return lastOrder === Number.MAX_SAFE_INTEGER ? Number.MAX_SAFE_INTEGER : lastOrder + 10;
 }
@@ -573,7 +574,7 @@ export function removeQuickCommandBlocks(editor: Editor): boolean {
     // Restore the selection
     editor.setSelection(
       { line: newFromLine, ch: originalFrom.ch },
-      { line: newToLine, ch: originalTo.ch }
+      { line: newToLine, ch: originalTo.ch },
     );
   }
 

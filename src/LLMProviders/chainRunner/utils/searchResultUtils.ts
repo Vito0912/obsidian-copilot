@@ -1,5 +1,5 @@
-import { logInfo, logWarn, logMarkdownBlock, logTable } from "@/logger";
 import { sanitizeContentForCitations } from "@/LLMProviders/chainRunner/utils/citationUtils";
+import { logInfo, logMarkdownBlock, logTable, logWarn } from "@/logger";
 
 /**
  * Quality summary for search results.
@@ -159,7 +159,7 @@ export function formatSearchResultStringForLLM(resultString: string): string {
  * @returns Sources array with explanation preserved for UI
  */
 export function extractSourcesFromSearchResults(
-  searchResults: any[]
+  searchResults: any[],
 ): { title: string; path: string; score: number; explanation?: any }[] {
   if (!Array.isArray(searchResults)) {
     return [];
@@ -284,7 +284,7 @@ export function summarizeExplanation(explanation: any): string {
 export function formatSplitSearchResultsForLLM(
   filterDocs: any[],
   searchDocs: any[],
-  startId = 1
+  startId = 1,
 ): string {
   let currentId = startId;
   const sections: string[] = [];
@@ -395,7 +395,7 @@ export function isTimeDominantResults(docs: Array<{ source?: string }>): boolean
  */
 export function formatMetadataOnlyDocuments(
   docs: Array<{ title?: string; path?: string; mtime?: number | null; content?: string }>,
-  snippetLength = 300
+  snippetLength = 300,
 ): string {
   if (!Array.isArray(docs) || docs.length === 0) {
     return "";
@@ -463,7 +463,7 @@ export function logSearchResultsDebugTable(searchResults: any[]): void {
   const mdHeader = `| PATH | IN | MTIME | SCORE | EXPLANATION |`;
   const mdSep = `| --- | :-: | --- | ---: | --- |`;
   const mdRows = rows.map(
-    (r) => `| ${esc(r.path)} | ${r.in} | ${r.mtime || ""} | ${r.score} | ${esc(r.explanation)} |`
+    (r) => `| ${esc(r.path)} | ${r.in} | ${r.mtime || ""} | ${r.score} | ${esc(r.explanation)} |`,
   );
   // Surround with blank lines to ensure proper table block rendering
   logMarkdownBlock([

@@ -1,26 +1,26 @@
 import { AlertCircle, CheckCircle, CircleDashed, FileText, Loader2, X } from "lucide-react";
 import { Platform, TFile } from "obsidian";
 import React, { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { useChainType, useIndexingProgress } from "@/aiParams";
+import { ChainType } from "@/chainFactory";
 import {
-  ContextNoteBadge,
   ContextActiveNoteBadge,
   ContextActiveWebTabBadge,
-  ContextWebTabBadge,
-  ContextUrlBadge,
   ContextFolderBadge,
+  ContextNoteBadge,
+  ContextUrlBadge,
+  ContextWebTabBadge,
   FaviconOrGlobe,
 } from "@/components/chat-components/ContextBadges";
-import { SelectedTextContext, WebTabContext, isWebSelectedTextContext } from "@/types/message";
-import { ChainType } from "@/chainFactory";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { useChainType, useIndexingProgress } from "@/aiParams";
 import { useProjectContextStatus } from "@/hooks/useProjectContextStatus";
-import { getDomainFromUrl, isPlusChain, openFileInWorkspace } from "@/utils";
+import { isWebSelectedTextContext, SelectedTextContext, WebTabContext } from "@/types/message";
+import { getDomainFromUrl, openFileInWorkspace } from "@/utils";
 import { mergeWebTabContexts } from "@/utils/urlNormalization";
 import { AtMentionTypeahead } from "./AtMentionTypeahead";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface ChatContextMenuProps {
   includeActiveNote: boolean;
@@ -116,7 +116,6 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
   const [indexingState] = useIndexingProgress();
   const [showTypeahead, setShowTypeahead] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const isCopilotPlus = isPlusChain(currentChain);
 
   const handleTypeaheadClose = () => {
     setShowTypeahead(false);
@@ -202,7 +201,6 @@ export const ChatContextMenu: React.FC<ChatContextMenuProps> = ({
               isOpen={showTypeahead}
               onClose={handleTypeaheadClose}
               onSelect={handleTypeaheadSelect}
-              isCopilotPlus={isCopilotPlus}
               currentActiveFile={currentActiveFile}
             />
           </PopoverContent>

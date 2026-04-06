@@ -1,7 +1,7 @@
-import { Button } from "@/components/ui/button";
 import { App, Modal } from "obsidian";
 import React from "react";
 import { createRoot, Root } from "react-dom/client";
+import { Button } from "@/components/ui/button";
 
 function ConfirmModalContent({
   content,
@@ -46,7 +46,7 @@ export class ConfirmModal extends Modal {
     title: string,
     private confirmButtonText: string = "Continue",
     private cancelButtonText: string = "Cancel",
-    private onCancel?: () => void
+    private onCancel?: () => void,
   ) {
     super(app);
     // https://docs.obsidian.md/Reference/TypeScript+API/Modal/setTitle
@@ -75,7 +75,7 @@ export class ConfirmModal extends Modal {
         onCancel={handleCancel}
         confirmButtonText={this.confirmButtonText}
         cancelButtonText={this.cancelButtonText}
-      />
+      />,
     );
   }
 

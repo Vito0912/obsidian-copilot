@@ -79,7 +79,7 @@ export const quickAskOverlayPlugin = ViewPlugin.fromClass(
             topAnchorPos: this.topAnchorPos,
             focusAnchorPos: this.focusAnchorPos,
           },
-          update.changes
+          update.changes,
         );
         this.bottomAnchorPos = mapped.bottomAnchorPos;
         this.topAnchorPos = mapped.topAnchorPos;
@@ -101,7 +101,7 @@ export const quickAskOverlayPlugin = ViewPlugin.fromClass(
       this.topAnchorPos = null;
       this.focusAnchorPos = null;
     }
-  }
+  },
 );
 
 /**

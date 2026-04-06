@@ -25,7 +25,7 @@ export interface AddModelResult {
  * Fetch models for a provider
  */
 export async function fetchModelsForProvider(
-  provider: SettingKeyProviders
+  provider: SettingKeyProviders,
 ): Promise<FetchModelsResult> {
   try {
     // Special handling for GitHub Copilot
@@ -37,22 +37,23 @@ export async function fetchModelsForProvider(
     }
 
     // Standard API key based providers
+    let url = getProviderInfo(provider).listModelURL || "http://localhost:4000/v1/models";
+    const isLocalDiscoveryUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url);
+
     let apiKey = getApiKeyForProvider(provider);
-    if (!apiKey) {
+    if (!apiKey && !isLocalDiscoveryUrl) {
       return { success: false, models: [], error: "API key not configured" };
     }
 
-    apiKey = await getDecryptedKey(apiKey);
-
-    let url = getProviderInfo(provider).listModelURL;
-    if (!url) {
-      return { success: false, models: [], error: "Provider does not support model listing" };
+    if (apiKey) {
+      apiKey = await getDecryptedKey(apiKey);
     }
 
-    let headers: Record<string, string> = {
-      Authorization: `Bearer ${apiKey}`,
-    };
-
+    let headers: Record<string, string> = apiKey
+      ? {
+          Authorization: `Bearer ${apiKey}`,
+        }
+      : {};
     if (provider === ChatModelProviders.GOOGLE) {
       url += `?key=${apiKey}`;
       headers = {};
@@ -117,13 +118,13 @@ export async function fetchModelsForProvider(
 export async function verifyAndAddModel(
   model: { id: string; name: string; provider: SettingKeyProviders },
   activeModels: CustomModel[],
-  options?: { skipVerification?: boolean }
+  options?: { skipVerification?: boolean },
 ): Promise<AddModelResult> {
   const skipVerification = options?.skipVerification ?? false;
 
   // Check if model already exists
   const existingModel = activeModels.find(
-    (m) => m.name === model.name && m.provider === model.provider
+    (m) => m.name === model.name && m.provider === model.provider,
   );
 
   const alreadyExists = Boolean(existingModel);

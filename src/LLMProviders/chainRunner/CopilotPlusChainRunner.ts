@@ -1,3 +1,7 @@
+import { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { AIMessage, AIMessageChunk } from "@langchain/core/messages";
+import { StructuredTool } from "@langchain/core/tools";
+import { isProjectMode } from "@/aiParams";
 import { AVAILABLE_TOOLS } from "@/components/chat-components/constants/tools";
 import {
   ABORT_REASON,
@@ -13,59 +17,58 @@ import {
   ImageProcessingResult,
   MessageContent,
 } from "@/imageProcessing/imageProcessor";
+import ProjectManager from "@/LLMProviders/projectManager";
 import { logInfo, logWarn } from "@/logger";
-import { checkIsPlusUser } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { getSystemPromptWithMemory } from "@/system-prompts/systemPromptBuilder";
-import { writeFileTool } from "@/tools/ComposerTools";
-import { ToolManager } from "@/tools/toolManager";
-import { ToolResultFormatter } from "@/tools/ToolResultFormatter";
-import { ToolRegistry } from "@/tools/ToolRegistry";
 import { initializeBuiltinTools } from "@/tools/builtinTools";
-import { localSearchTool, webSearchTool } from "@/tools/SearchTools";
+import { writeFileTool } from "@/tools/ComposerTools";
 import { updateMemoryTool } from "@/tools/memoryTools";
-import { extractChatHistory } from "@/utils";
+import { localSearchTool, webSearchTool } from "@/tools/SearchTools";
+import { ToolRegistry } from "@/tools/ToolRegistry";
+import { ToolResultFormatter } from "@/tools/ToolResultFormatter";
+import { ToolManager } from "@/tools/toolManager";
 import { ChatMessage, ResponseMetadata } from "@/types/message";
-import { getApiErrorMessage, getMessageRole, withSuppressedTokenWarnings } from "@/utils";
-import { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import {
+  extractChatHistory,
+  getApiErrorMessage,
+  getMessageRole,
+  withSuppressedTokenWarnings,
+} from "@/utils";
 import { BaseChainRunner } from "./BaseChainRunner";
 import { ActionBlockStreamer } from "./utils/ActionBlockStreamer";
 import { loadAndAddChatHistory } from "./utils/chatHistoryUtils";
-import {
-  addFallbackSources,
-  formatSourceCatalog,
-  getCitationFormatReminder,
-  getLocalSearchGuidance,
-  sanitizeContentForCitations,
-  type SourceCatalogEntry,
-} from "./utils/citationUtils";
-import {
-  extractSourcesFromSearchResults,
-  formatMetadataOnlyDocuments,
-  formatSearchResultsForLLM,
-  formatSearchResultStringForLLM,
-  formatSplitSearchResultsForLLM,
-  generateQualitySummary,
-  formatQualitySummary,
-  isFilterOnlyResults,
-  isTimeDominantResults,
-  logSearchResultsDebugTable,
-} from "./utils/searchResultUtils";
 import {
   buildLocalSearchInnerContent,
   injectGuidanceBeforeUserQuery,
   renderCiCMessage,
   wrapLocalSearchPayload,
 } from "./utils/cicPromptUtils";
+import {
+  addFallbackSources,
+  formatSourceCatalog,
+  getCitationFormatReminder,
+  getLocalSearchGuidance,
+  type SourceCatalogEntry,
+  sanitizeContentForCitations,
+} from "./utils/citationUtils";
 import { extractMarkdownImagePaths } from "./utils/imageExtraction";
+import { recordPromptPayload } from "./utils/promptPayloadRecorder";
+import {
+  extractSourcesFromSearchResults,
+  formatMetadataOnlyDocuments,
+  formatQualitySummary,
+  formatSearchResultStringForLLM,
+  formatSearchResultsForLLM,
+  formatSplitSearchResultsForLLM,
+  generateQualitySummary,
+  isFilterOnlyResults,
+  isTimeDominantResults,
+  logSearchResultsDebugTable,
+} from "./utils/searchResultUtils";
 import { ThinkBlockStreamer } from "./utils/ThinkBlockStreamer";
 import { deduplicateSources } from "./utils/toolExecution";
-import { recordPromptPayload } from "./utils/promptPayloadRecorder";
 import { unescapeXml } from "./utils/xmlParsing";
-import { StructuredTool } from "@langchain/core/tools";
-import { AIMessage, AIMessageChunk } from "@langchain/core/messages";
-import ProjectManager from "@/LLMProviders/projectManager";
-import { isProjectMode } from "@/aiParams";
 
 type ToolCallWithExecutor = {
   tool: any;
@@ -108,7 +111,7 @@ export class CopilotPlusChainRunner extends BaseChainRunner {
    */
   private async planToolCalls(
     userMessage: string,
-    chatModel: BaseChatModel
+    chatModel: BaseChatModel,
   ): Promise<{ toolCalls: ToolCallWithExecutor[]; salientTerms: string[] }> {
     const availableTools = this.getAvailableToolsForPlanning();
 
@@ -161,7 +164,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     let response: AIMessage;
     {
       const stream = (await withSuppressedTokenWarnings(() =>
-        boundModel.stream(planningMessages)
+        boundModel.stream(planningMessages),
       )) as AsyncIterable<AIMessageChunk>;
       let aggregated: AIMessageChunk | undefined;
       for await (const chunk of stream) {
@@ -210,7 +213,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
    */
   private extractPlanningFieldsFromResponse(
     responseText: string,
-    originalQuery: string
+    originalQuery: string,
   ): { salientTerms: string[] } {
     // Extract salient terms from [SALIENT_TERMS: ...] format
     let salientTerms: string[];
@@ -248,7 +251,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
   private async processAtCommands(
     userMessage: string,
     existingToolCalls: ToolCallWithExecutor[],
-    context: { salientTerms: string[]; timeRange?: any }
+    context: { salientTerms: string[]; timeRange?: any },
   ): Promise<ToolCallWithExecutor[]> {
     const message = userMessage.toLowerCase();
     const cleanQuery = this.removeAtCommands(userMessage);
@@ -320,7 +323,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     const processedImages = await ImageBatchProcessor.processUrlBatch(
       urls,
       failedImages,
-      this.chainManager.app.vault
+      this.chainManager.app.vault,
     );
     ImageBatchProcessor.showFailedImagesNotice(failedImages);
     return processedImages;
@@ -331,7 +334,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     const processedImages = await ImageBatchProcessor.processChatImageBatch(
       content,
       failedImages,
-      this.chainManager.app.vault
+      this.chainManager.app.vault,
     );
     ImageBatchProcessor.showFailedImagesNotice(failedImages);
     return processedImages;
@@ -350,7 +353,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
       identifierTag: string;
       displayName: string;
       useForResolution: boolean;
-    }
+    },
   ): Promise<string[]> {
     // Match the context block
     const blockRegex = new RegExp(`<${source.tagName}>([\\s\\S]*?)<\\/${source.tagName}>`);
@@ -367,14 +370,14 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
 
     // Extract identifier (path or url) for logging and optional resolution
     const identifierRegex = new RegExp(
-      `<${source.identifierTag}>(.*?)<\\/${source.identifierTag}>`
+      `<${source.identifierTag}>(.*?)<\\/${source.identifierTag}>`,
     );
     const identifierMatch = identifierRegex.exec(block);
     const identifier = identifierMatch ? identifierMatch[1] : undefined;
 
     logInfo(
       `[CopilotPlus] Extracting images from ${source.displayName}:`,
-      identifier || `no ${source.identifierTag}`
+      identifier || `no ${source.identifierTag}`,
     );
 
     // Use identifier for vault path resolution only if configured
@@ -453,7 +456,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
 
   protected async buildMessageContent(
     textContent: string,
-    userMessage: ChatMessage
+    userMessage: ChatMessage,
   ): Promise<MessageContent[]> {
     const failureMessages: string[] = [];
     const successfulImages: ImageContent[] = [];
@@ -473,7 +476,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
 
       if (!envelope) {
         throw new Error(
-          "[CopilotPlus] Context envelope is required but not available. Cannot extract images."
+          "[CopilotPlus] Context envelope is required but not available. Cannot extract images.",
         );
       }
 
@@ -574,7 +577,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     abortController: AbortController,
     thinkStreamer: ThinkBlockStreamer,
     originalUserQuestion: string,
-    updateLoadingMessage?: (message: string) => void
+    updateLoadingMessage?: (message: string) => void,
   ): Promise<void> {
     // Get memory for chat history loading
     const memory = this.chainManager.memoryManager.getMemory();
@@ -590,7 +593,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     const envelope = userMessage.contextEnvelope;
     if (!envelope) {
       throw new Error(
-        "[CopilotPlus] Context envelope is required but not available. Cannot proceed with CopilotPlus chain."
+        "[CopilotPlus] Context envelope is required but not available. Cannot proceed with CopilotPlus chain.",
       );
     }
 
@@ -703,7 +706,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     const chatStream = await withSuppressedTokenWarnings(() =>
       this.chainManager.chatModelManager.getChatModel().stream(messages, {
         signal: abortController.signal,
-      })
+      }),
     );
 
     for await (const chunk of chatStream) {
@@ -729,7 +732,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
       ignoreSystemMessage?: boolean;
       updateLoading?: (loading: boolean) => void;
       updateLoadingMessage?: (message: string) => void;
-    }
+    },
   ): Promise<string> {
     const { updateLoadingMessage } = options;
 
@@ -741,26 +744,6 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     const thinkStreamer = new ThinkBlockStreamer(updateCurrentAiMessage, excludeThinking);
     let sources: { title: string; path: string; score: number; explanation?: any }[] = [];
 
-    const isPlusUser = await checkIsPlusUser({
-      isCopilotPlus: true,
-    });
-    if (!isPlusUser) {
-      await this.handleError(
-        new Error("Invalid license key"),
-        thinkStreamer.processErrorChunk.bind(thinkStreamer)
-      );
-      const errorResponse = thinkStreamer.close().content;
-
-      return this.handleResponse(
-        errorResponse,
-        userMessage,
-        abortController,
-        addMessage,
-        updateCurrentAiMessage,
-        undefined // no sources
-      );
-    }
-
     try {
       logInfo("==== Step 1: Planning tools ====");
       let toolCalls: ToolCallWithExecutor[];
@@ -769,7 +752,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
       const envelope = userMessage.contextEnvelope;
       if (!envelope) {
         throw new Error(
-          "[CopilotPlus] Context envelope is required but not available. Cannot proceed with CopilotPlus chain."
+          "[CopilotPlus] Context envelope is required but not available. Cannot proceed with CopilotPlus chain.",
         );
       }
       const l5User = envelope.layers.find((l) => l.id === "L5_USER");
@@ -784,12 +767,12 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
         // We execute it once here and remove it from toolCalls to avoid double execution
         let timeRange: any = undefined;
         const timeRangeCall = planningResult.toolCalls.find(
-          (tc) => tc.tool.name === "getTimeRangeMs"
+          (tc) => tc.tool.name === "getTimeRangeMs",
         );
         if (timeRangeCall) {
           const timeRangeResult = await ToolManager.callTool(
             timeRangeCall.tool,
-            timeRangeCall.args
+            timeRangeCall.args,
           );
           // Parse result if it's a JSON string (LangChain tools return strings)
           // Extract epoch values from TimeInfo objects - localSearch expects {startTime: number, endTime: number}
@@ -844,7 +827,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
           userMessage,
           abortController,
           addMessage,
-          updateCurrentAiMessage
+          updateCurrentAiMessage,
         );
       }
 
@@ -854,12 +837,12 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
       // here would re-inject L3 context into the user message, bypassing envelope separation.
       const l5Text = userMessage.contextEnvelope?.layers.find((l) => l.id === "L5_USER")?.text;
       const cleanedUserMessage = this.removeAtCommands(
-        l5Text || userMessage.originalMessage || userMessage.message
+        l5Text || userMessage.originalMessage || userMessage.message,
       );
 
       const { toolOutputs, sources: toolSources } = await this.executeToolCalls(
         toolCalls,
-        updateLoadingMessage
+        updateLoadingMessage,
       );
 
       // Use sources from tool execution
@@ -873,7 +856,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
       // This is checked in streamMultimodalResponse to append to final user content
       const textContentWithComposer = this.appendComposerInstructionsIfNeeded(
         cleanedUserMessage,
-        userMessage
+        userMessage,
       );
 
       logInfo("Invoking LLM with envelope-based context construction");
@@ -884,7 +867,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
         abortController,
         thinkStreamer,
         cleanedUserMessage,
-        updateLoadingMessage
+        updateLoadingMessage,
       );
     } catch (error: any) {
       // Reset loading message to default
@@ -925,7 +908,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     fullAIResponse = addFallbackSources(
       fullAIResponse,
       fallbackSources,
-      settings.enableInlineCitations
+      settings.enableInlineCitations,
     );
 
     await this.handleResponse(
@@ -936,7 +919,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
       updateCurrentAiMessage,
       sources,
       undefined,
-      responseMetadata
+      responseMetadata,
     );
 
     return fullAIResponse;
@@ -944,7 +927,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
 
   private async executeToolCalls(
     toolCalls: any[],
-    updateLoadingMessage?: (message: string) => void
+    updateLoadingMessage?: (message: string) => void,
   ): Promise<{
     toolOutputs: { tool: string; output: any }[];
     sources: { title: string; path: string; score: number; explanation?: any }[];
@@ -1053,7 +1036,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
       const truncationRatio = MAX_CHARS_FOR_LOCAL_SEARCH_CONTEXT / totalContentLength;
       logInfo(
         "Truncating document contents to fit context length. Truncation ratio:",
-        truncationRatio
+        truncationRatio,
       );
       processedDocs = tier1Docs.map((doc) => ({
         ...doc,
@@ -1086,11 +1069,11 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
     if (tier1Docs.length > 0 && tier2Docs.length > 0) {
       if (timeDominant) {
         logInfo(
-          `Time-dominant search: ${tier1Docs.length} recent notes (full content), ${tier2Docs.length} older notes (metadata-only)`
+          `Time-dominant search: ${tier1Docs.length} recent notes (full content), ${tier2Docs.length} older notes (metadata-only)`,
         );
       } else {
         logInfo(
-          `Two-tier search: ${tier1Docs.length} full-content docs, ${tier2Docs.length} metadata-only docs`
+          `Two-tier search: ${tier1Docs.length} full-content docs, ${tier2Docs.length} metadata-only docs`,
         );
       }
       formattedContent = `${formattedContent}\n\n${formatMetadataOnlyDocuments(tier2Docs)}`;
@@ -1140,7 +1123,7 @@ Include your extracted terms as: [SALIENT_TERMS: term1, term2, term3]`;
    */
   protected processLocalSearchResult(
     toolResult: { result: string; success: boolean },
-    timeExpression?: string
+    timeExpression?: string,
   ): {
     formattedForLLM: string;
     formattedForDisplay: string;

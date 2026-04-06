@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
 import { useDraggable } from "@/hooks/use-draggable";
 import { useRafResizable } from "@/hooks/use-resizable";
-import { DragHandle } from "./drag-handle";
+import { cn } from "@/lib/utils";
 import { CloseButton } from "./close-button";
+import { DragHandle } from "./drag-handle";
 
 const DRAGGABLE_MODAL_DATA_ATTRIBUTE = "data-copilot-draggable-modal";
 const DRAGGABLE_MODAL_SELECTOR = `[${DRAGGABLE_MODAL_DATA_ATTRIBUTE}="true"]`;
@@ -56,7 +56,13 @@ export function DraggableModal({
   closeOnEscapeFromOutside = false,
   anchorBottom,
 }: DraggableModalProps) {
-  const { position, setPosition, dragRef, handleMouseDown: rawHandleMouseDown, isDragging } = useDraggable({
+  const {
+    position,
+    setPosition,
+    dragRef,
+    handleMouseDown: rawHandleMouseDown,
+    isDragging,
+  } = useDraggable({
     initialPosition: initialPosition || {
       x: typeof window !== "undefined" ? (window.innerWidth - 500) / 2 : 100,
       y: typeof window !== "undefined" ? (window.innerHeight - 400) / 2 : 100,
@@ -102,7 +108,7 @@ export function DraggableModal({
 
       rawHandleMouseDown(e);
     },
-    [rawHandleMouseDown]
+    [rawHandleMouseDown],
   );
 
   // Reason: Reset transient state when the modal reopens so that stale
@@ -213,7 +219,7 @@ export function DraggableModal({
         setPosition((prev) => (prev.x === next.x ? prev : { ...prev, x: next.x as number }));
       }
     },
-    [setPosition]
+    [setPosition],
   );
 
   const { isResizing, handleResizeStart } = useRafResizable({
@@ -254,7 +260,7 @@ export function DraggableModal({
       if (!closeOnEscapeFromOutside) return;
 
       const modals = Array.from(
-        ownerDocument.querySelectorAll<HTMLElement>(DRAGGABLE_MODAL_SELECTOR)
+        ownerDocument.querySelectorAll<HTMLElement>(DRAGGABLE_MODAL_SELECTOR),
       );
       const topmostModal = modals[modals.length - 1];
       if (topmostModal !== modalEl) return;
@@ -292,7 +298,7 @@ export function DraggableModal({
         // Interaction states
         isDragging && "tw-cursor-grabbing tw-select-none",
         isResizing && "tw-select-none",
-        className
+        className,
       )}
       style={{
         left: position.x,

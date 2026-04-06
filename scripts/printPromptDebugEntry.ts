@@ -1,11 +1,11 @@
-import MemoryManager from "@/LLMProviders/memoryManager";
 import { ModelAdapterFactory } from "@/LLMProviders/chainRunner/utils/modelAdapter";
 import { buildAgentPromptDebugReport } from "@/LLMProviders/chainRunner/utils/promptDebugService";
+import MemoryManager from "@/LLMProviders/memoryManager";
+import { UserMemoryManager } from "@/memory/UserMemoryManager";
+import { getSettings } from "@/settings/model";
+import { initializeBuiltinTools } from "@/tools/builtinTools";
 import { ToolRegistry } from "@/tools/ToolRegistry";
 import { ChatMessage } from "@/types/message";
-import { initializeBuiltinTools } from "@/tools/builtinTools";
-import { getSettings } from "@/settings/model";
-import { UserMemoryManager } from "@/memory/UserMemoryManager";
 
 interface HeadlessApp {
   vault: {
@@ -88,7 +88,7 @@ export async function run(args: string[]): Promise<void> {
   const userInput = args.join(" ").trim();
 
   if (!userInput) {
-    console.error('Usage: npm run prompt:debug -- "your message here"');
+    console.error('Usage: bun run prompt:debug -- "your message here"');
     process.exitCode = 1;
     return;
   }

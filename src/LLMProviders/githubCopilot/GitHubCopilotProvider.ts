@@ -1,7 +1,9 @@
-import { getSettings, setSettings } from "@/settings/model";
+import { createParser, type ParsedEvent, type ReconnectInterval } from "eventsource-parser";
+import { type RequestUrlResponse, requestUrl } from "obsidian";
 import { getDecryptedKey } from "@/encryptionService";
+import { getSettings, setSettings } from "@/settings/model";
 import { GitHubCopilotModelResponse } from "@/settings/providerModels";
-import { requestUrl, type RequestUrlResponse } from "obsidian";
+import type { FetchImplementation } from "@/utils";
 import { AuthCancelledError } from "./errors";
 
 /**
@@ -169,7 +171,7 @@ export class GitHubCopilotProvider {
       throw new Error(
         errorDetail
           ? `Failed to get device code: ${errorDetail}`
-          : `Failed to get device code: ${res.status}`
+          : `Failed to get device code: ${res.status}`,
       );
     }
 
@@ -211,7 +213,7 @@ export class GitHubCopilotProvider {
     deviceCode: string,
     interval: number,
     expiresIn: number,
-    onPoll?: (attempt: number) => void
+    onPoll?: (attempt: number) => void,
   ): Promise<string> {
     // Capture current auth generation to detect if reset was called
     const currentGeneration = this.authGeneration;
@@ -311,7 +313,7 @@ export class GitHubCopilotProvider {
           throw new Error(
             typeof data.error_description === "string" && data.error_description
               ? data.error_description
-              : data.error
+              : data.error,
           );
         }
       }
@@ -367,7 +369,7 @@ export class GitHubCopilotProvider {
       throw new Error(
         detail
           ? `Failed to get Copilot token: ${res.status} (${detail})`
-          : `Failed to get Copilot token: ${res.status}`
+          : `Failed to get Copilot token: ${res.status}`,
       );
     }
 
@@ -423,7 +425,7 @@ export class GitHubCopilotProvider {
     if (this.refreshAttempts >= MAX_REFRESH_ATTEMPTS) {
       this.refreshAttempts = 0; // Reset for next time
       throw new Error(
-        "Failed to refresh Copilot token after multiple attempts. Please try reconnecting."
+        "Failed to refresh Copilot token after multiple attempts. Please try reconnecting.",
       );
     }
 

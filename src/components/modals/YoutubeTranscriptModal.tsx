@@ -1,11 +1,11 @@
-import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { logError } from "@/logger";
-import { formatYoutubeUrl, insertIntoEditor, validateYoutubeUrl } from "@/utils";
 import { App, Modal, Notice } from "obsidian";
 import * as React from "react";
 import { createRoot, Root } from "react-dom/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { selfHostYoutube4llm } from "@/LLMProviders/selfHostServices";
+import { logError } from "@/logger";
+import { formatYoutubeUrl, insertIntoEditor, validateYoutubeUrl } from "@/utils";
 
 interface TranscriptData {
   videoId: string;
@@ -61,11 +61,11 @@ function YoutubeTranscriptModalContent({ onClose }: { onClose: () => void }) {
     setError("");
 
     try {
-      const response = await BrevilabsClient.getInstance().youtube4llm(url);
+      const response = await selfHostYoutube4llm(url);
 
       if (!response.response.transcript) {
         throw new Error(
-          "Transcript not available. Only English videos with auto transcript enabled are supported."
+          "Transcript not available. Only English videos with auto transcript enabled are supported.",
         );
       }
 
@@ -205,7 +205,7 @@ export class YoutubeTranscriptModal extends Modal {
     super(app);
     // https://docs.obsidian.md/Reference/TypeScript+API/Modal/setTitle
     // @ts-ignore
-    this.setTitle("Download YouTube Script (plus)");
+    this.setTitle("Download YouTube Transcript");
   }
 
   onOpen() {

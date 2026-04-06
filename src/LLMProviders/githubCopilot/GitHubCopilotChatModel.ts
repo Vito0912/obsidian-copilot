@@ -1,8 +1,20 @@
-import type { BaseMessageChunk, MessageContent } from "@langchain/core/messages";
+import { type CallbackManagerForLLMRun } from "@langchain/core/callbacks/manager";
+import {
+  BaseChatModel,
+  type BaseChatModelParams,
+} from "@langchain/core/language_models/chat_models";
+import {
+  AIMessage,
+  AIMessageChunk,
+  type BaseMessage,
+  BaseMessageChunk,
+  type MessageContent,
+} from "@langchain/core/messages";
+import { ChatGeneration, ChatGenerationChunk, type ChatResult } from "@langchain/core/outputs";
 import { ChatOpenAICompletions } from "@langchain/openai";
-import { COPILOT_API_BASE, GitHubCopilotProvider } from "./GitHubCopilotProvider";
 import type { FetchImplementation } from "@/utils";
 import { extractTextFromChunk } from "@/utils";
+import { COPILOT_API_BASE, GitHubCopilotProvider } from "./GitHubCopilotProvider";
 
 // Approximate characters per token for English text
 const CHARS_PER_TOKEN = 4;
@@ -38,7 +50,9 @@ function normalizeDeltaContent(content: unknown): string {
 }
 
 /** Extract the constructor fields type from ChatOpenAICompletions. */
-type ChatOpenAICompletionsFields = NonNullable<ConstructorParameters<typeof ChatOpenAICompletions>[0]>;
+type ChatOpenAICompletionsFields = NonNullable<
+  ConstructorParameters<typeof ChatOpenAICompletions>[0]
+>;
 
 /**
  * Constructor params for GitHubCopilotChatModel.
@@ -79,7 +93,7 @@ export class GitHubCopilotChatModel extends ChatOpenAICompletions {
    */
   private static buildAuthedFetch(
     provider: GitHubCopilotProvider,
-    baseFetch: FetchImplementation
+    baseFetch: FetchImplementation,
   ): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
     return async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
       // Reason: OpenAI SDK v6 always calls fetch(urlString, init), so we only need
@@ -181,7 +195,7 @@ export class GitHubCopilotChatModel extends ChatOpenAICompletions {
     rawResponse: any,
     // Reason: Parent expects OpenAI's ChatCompletionRole type, but we accept any string
     // to avoid coupling to the exact OpenAI SDK type. Cast is safe because we pass through.
-    defaultRole?: any
+    defaultRole?: any,
   ): BaseMessageChunk {
     // Reason: Copilot API omits delta.role when proxying Claude models.
     // The parent converter uses `delta.role ?? defaultRole` to determine message type.

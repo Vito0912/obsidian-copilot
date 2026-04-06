@@ -1,9 +1,9 @@
+import { requestUrl } from "obsidian";
 import { getDecryptedKey } from "@/encryptionService";
 import { logInfo } from "@/logger";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { MiyoServiceDiscovery } from "@/miyo/MiyoServiceDiscovery";
 import { getSettings } from "@/settings/model";
-import { requestUrl } from "obsidian";
 
 jest.mock("obsidian", () => ({
   requestUrl: jest.fn(),
@@ -85,7 +85,7 @@ describe("MiyoClient", () => {
         },
         contentType: "application/json",
         body: JSON.stringify({ path: "/tmp/sample.pdf" }),
-      })
+      }),
     );
     expect(mockedLogInfo).toHaveBeenCalledWith(
       "Miyo request:",
@@ -93,7 +93,7 @@ describe("MiyoClient", () => {
         method: "POST",
         url: "http://127.0.0.1:8742/v0/parse-doc",
         hasAuthorizationHeader: true,
-      })
+      }),
     );
   });
 
@@ -119,7 +119,7 @@ describe("MiyoClient", () => {
           limit: 10,
           filters: [{ field: "mtime", gte: 1, lte: 2 }],
         }),
-      })
+      }),
     );
   });
 
@@ -139,7 +139,7 @@ describe("MiyoClient", () => {
         url: "http://127.0.0.1:8742/v0/scan",
         method: "POST",
         body: JSON.stringify({ path: "/vault", force: true }),
-      })
+      }),
     );
   });
 
@@ -162,7 +162,7 @@ describe("MiyoClient", () => {
       expect.objectContaining({
         url: "http://127.0.0.1:8742/v0/folder/files?folder_path=%2Fvault&offset=10&limit=25&order_by=mtime",
         method: "GET",
-      })
+      }),
     );
   });
 
@@ -176,7 +176,7 @@ describe("MiyoClient", () => {
     const client = new MiyoClient();
 
     await expect(client.getFolder("http://127.0.0.1:8742", "/vault")).rejects.toThrow(
-      "Miyo request failed with status 404: folder not registered"
+      "Miyo request failed with status 404: folder not registered",
     );
   });
 });

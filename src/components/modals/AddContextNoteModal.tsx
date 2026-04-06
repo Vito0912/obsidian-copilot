@@ -1,8 +1,6 @@
-import { App, FuzzyMatch, TFile, Notice } from "obsidian";
-import { BaseNoteModal } from "./BaseNoteModal";
+import { App, FuzzyMatch, TFile } from "obsidian";
 import { ChainType } from "@/chainFactory";
-import { isAllowedFileForChainContext } from "@/utils";
-import { RESTRICTION_MESSAGES } from "@/constants";
+import { BaseNoteModal } from "./BaseNoteModal";
 
 interface AddContextNoteModalProps {
   app: App;
@@ -21,7 +19,7 @@ export class AddContextNoteModal extends BaseNoteModal<TFile> {
     onNoteSelect,
     excludeNotePaths,
     titleOnly = false,
-    chainType = ChainType.COPILOT_PLUS_CHAIN,
+    chainType = ChainType.LLM_CHAIN,
   }: AddContextNoteModalProps) {
     super(app, chainType);
     this.onNoteSelect = onNoteSelect;
@@ -47,11 +45,7 @@ export class AddContextNoteModal extends BaseNoteModal<TFile> {
   }
 
   onChooseItem(note: TFile, evt: MouseEvent | KeyboardEvent) {
-    // Check if the file is allowed for the current chain type
-    if (!isAllowedFileForChainContext(note, this.chainType)) {
-      new Notice(RESTRICTION_MESSAGES.NON_MARKDOWN_FILES_RESTRICTED);
-      return;
-    }
+    this.onNoteSelect(note);
 
     this.onNoteSelect(note);
   }
@@ -63,7 +57,7 @@ export class AddContextNoteModal extends BaseNoteModal<TFile> {
       const titleEl = suggestionEl.createDiv();
       const file = match.item;
       titleEl.setText(
-        this.formatNoteTitle(file.basename, file === this.activeNote, file.extension)
+        this.formatNoteTitle(file.basename, file === this.activeNote, file.extension),
       );
       if (!this.titleOnly) {
         const pathEl = suggestionEl.createDiv({ cls: "mt-1 text-muted text-xs" });

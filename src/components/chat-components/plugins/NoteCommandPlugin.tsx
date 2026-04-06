@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { TFile } from "obsidian";
-import { TypeaheadMenuPortal } from "@/components/chat-components/TypeaheadMenuPortal";
-import { useNoteSearch, NoteSearchOption } from "@/components/chat-components/hooks/useNoteSearch";
+import React, { useCallback, useEffect, useState } from "react";
+import { NoteSearchOption, useNoteSearch } from "@/components/chat-components/hooks/useNoteSearch";
 import {
-  useTypeaheadPlugin,
   TypeaheadState,
+  useTypeaheadPlugin,
 } from "@/components/chat-components/hooks/useTypeaheadPlugin";
+import { TypeaheadMenuPortal } from "@/components/chat-components/TypeaheadMenuPortal";
 import {
   $replaceTriggeredTextWithPill,
   PillData,
@@ -14,12 +14,10 @@ import {
 import { NotePreviewCache } from "@/components/chat-components/utils/notePreviewUtils";
 
 interface NoteCommandPluginProps {
-  isCopilotPlus?: boolean;
   currentActiveFile?: TFile | null;
 }
 
 export function NoteCommandPlugin({
-  isCopilotPlus = false,
   currentActiveFile = null,
 }: NoteCommandPluginProps): JSX.Element {
   const [editor] = useLexicalComposerContext();
@@ -50,11 +48,11 @@ export function NoteCommandPlugin({
         return errorMsg;
       }
     },
-    [previewCache]
+    [previewCache],
   );
 
   // Use unified note search hook with standard configuration
-  const searchResults = useNoteSearch(currentQuery, isCopilotPlus, {}, currentActiveFile);
+  const searchResults = useNoteSearch(currentQuery, {}, currentActiveFile);
 
   // Add preview content from cache to the results
   const filteredNotes = searchResults.map((note) => ({
@@ -84,7 +82,7 @@ export function NoteCommandPlugin({
         });
       }
     },
-    [editor]
+    [editor],
   );
 
   // Use the shared typeahead hook

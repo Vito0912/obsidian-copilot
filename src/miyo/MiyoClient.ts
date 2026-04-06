@@ -1,9 +1,8 @@
-import { getDecryptedKey } from "@/encryptionService";
+import { requestUrl } from "obsidian";
 import { logError, logInfo, logWarn } from "@/logger";
 import { MiyoServiceDiscovery } from "@/miyo/MiyoServiceDiscovery";
 import { getSettings } from "@/settings/model";
 import { err2String } from "@/utils";
-import { requestUrl } from "obsidian";
 
 /**
  * Indexed file entry returned by Miyo.
@@ -208,7 +207,7 @@ export class MiyoClient {
   public async scanFolder(
     baseUrl: string,
     folderPath: string,
-    force = false
+    force = false,
   ): Promise<MiyoScanResponse> {
     return this.requestJson<MiyoScanResponse>(baseUrl, "/v0/scan", {
       method: "POST",
@@ -237,7 +236,7 @@ export class MiyoClient {
       offset?: number;
       limit?: number;
       orderBy?: "mtime" | "updated_at";
-    }
+    },
   ): Promise<MiyoIndexedFilesResponse> {
     return this.requestJson<MiyoIndexedFilesResponse>(baseUrl, "/v0/folder/files", {
       method: "GET",
@@ -265,7 +264,7 @@ export class MiyoClient {
   public async getDocumentsByPath(
     baseUrl: string,
     folderPath: string,
-    path: string
+    path: string,
   ): Promise<MiyoDocumentsResponse> {
     return this.requestJson<MiyoDocumentsResponse>(baseUrl, "/v0/folder/documents", {
       method: "GET",
@@ -291,7 +290,7 @@ export class MiyoClient {
     folderPath: string,
     query: string,
     limit: number,
-    filters?: MiyoSearchFilter[]
+    filters?: MiyoSearchFilter[],
   ): Promise<MiyoSearchResponse> {
     const payload = {
       query,
@@ -323,7 +322,7 @@ export class MiyoClient {
       folderPath?: string;
       limit?: number;
       filters?: MiyoSearchFilter[];
-    }
+    },
   ): Promise<MiyoRelatedSearchResponse> {
     const payload = {
       file_path: filePath,
@@ -357,17 +356,13 @@ export class MiyoClient {
    *
    * @returns Headers object for requestUrl.
    */
-  private async buildHeaders(): Promise<Record<string, string>> {
-    const settings = getSettings();
+  private buildHeaders(): Record<string, string> {
+    const apiKey = getSettings().selfHostApiKey;
     const headers: Record<string, string> = {};
-
-    const licenseKey = settings.plusLicenseKey
-      ? await getDecryptedKey(settings.plusLicenseKey)
-      : "";
-    if (licenseKey) {
-      headers.Authorization = `Bearer ${licenseKey}`;
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+      headers["X-API-Key"] = apiKey;
     }
-
     return headers;
   }
 
@@ -386,7 +381,7 @@ export class MiyoClient {
       method: "GET" | "POST" | "DELETE";
       body?: unknown;
       query?: Record<string, string | number | boolean | undefined>;
-    }
+    },
   ): Promise<T> {
     const url = new URL(path, baseUrl);
     if (options.query) {
@@ -419,14 +414,14 @@ export class MiyoClient {
     if (response.status >= 400) {
       const errorPayload = this.parseResponseJson<{ detail?: string }>(
         response.json,
-        response.text
+        response.text,
       );
       const errorText = errorPayload?.detail || response.text || "";
       logWarn(`Miyo request failed (${response.status}): ${errorText}`);
       throw new Error(
         errorText
           ? `Miyo request failed with status ${response.status}: ${errorText}`
-          : `Miyo request failed with status ${response.status}`
+          : `Miyo request failed with status ${response.status}`,
       );
     }
 

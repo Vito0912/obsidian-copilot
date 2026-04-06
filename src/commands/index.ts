@@ -1,26 +1,28 @@
-import { logFileManager } from "@/logFileManager";
+import { Editor, MarkdownView, Notice, TFile } from "obsidian";
+import { v4 as uuidv4 } from "uuid";
+import { setSelectedTextContexts } from "@/aiParams";
 import { FileCache } from "@/cache/fileCache";
 import { ProjectContextCache } from "@/cache/projectContextCache";
-import { logError } from "@/logger";
+import { CustomCommandChatModal } from "@/commands/CustomCommandChatModal";
+import { CustomCommandSettingsModal } from "@/commands/CustomCommandSettingsModal";
+import { EMPTY_COMMAND } from "@/commands/constants";
+import { CustomCommandManager } from "@/commands/customCommandManager";
+import {
+  appendIncludeNoteContextPlaceholders,
+  QUICK_COMMAND_SYSTEM_PROMPT,
+} from "@/commands/quickCommandPrompts";
+import { getCachedCustomCommands } from "@/commands/state";
+import { CustomCommand } from "@/commands/type";
+import { ApplyCustomCommandModal } from "@/components/modals/ApplyCustomCommandModal";
+import { ConfirmModal } from "@/components/modals/ConfirmModal";
+import { YoutubeTranscriptModal } from "@/components/modals/YoutubeTranscriptModal";
+import { COMMAND_ICONS, COPILOT_FOLDER_ROOT } from "@/constants";
 import {
   clearRecordedPromptPayload,
   flushRecordedPromptPayloadToLog,
 } from "@/LLMProviders/chainRunner/utils/promptPayloadRecorder";
-
-import { CustomCommandSettingsModal } from "@/commands/CustomCommandSettingsModal";
-import { EMPTY_COMMAND } from "@/commands/constants";
-import { CustomCommandManager } from "@/commands/customCommandManager";
-import { getCachedCustomCommands } from "@/commands/state";
-import { CustomCommand } from "@/commands/type";
-import {
-  QUICK_COMMAND_SYSTEM_PROMPT,
-  appendIncludeNoteContextPlaceholders,
-} from "@/commands/quickCommandPrompts";
-import { CustomCommandChatModal } from "@/commands/CustomCommandChatModal";
-import { ConfirmModal } from "@/components/modals/ConfirmModal";
-import { ApplyCustomCommandModal } from "@/components/modals/ApplyCustomCommandModal";
-import { YoutubeTranscriptModal } from "@/components/modals/YoutubeTranscriptModal";
-import { checkIsPlusUser } from "@/plusUtils";
+import { logFileManager } from "@/logFileManager";
+import { logError } from "@/logger";
 // Debug modals removed with search v3
 import CopilotPlugin from "@/main";
 import { shouldUseMiyo } from "@/miyo/miyoUtils";
@@ -28,10 +30,7 @@ import { getAllQAMarkdownContent } from "@/search/searchUtils";
 import { CopilotSettings } from "@/settings/model";
 import { NoteSelectedTextContext, WebSelectedTextContext } from "@/types/message";
 import { ensureFolderExists, isSourceModeOn } from "@/utils";
-import { Editor, MarkdownView, Notice, TFile } from "obsidian";
-import { v4 as uuidv4 } from "uuid";
-import { COMMAND_IDS, COMMAND_ICONS, COMMAND_NAMES, CommandId } from "../constants";
-import { setSelectedTextContexts } from "@/aiParams";
+import { COMMAND_IDS, COMMAND_NAMES, CommandId } from "../constants";
 
 /**
  * Add a command to the plugin.
@@ -51,7 +50,7 @@ export function addCommand(plugin: CopilotPlugin, id: CommandId, callback: () =>
 function addEditorCommand(
   plugin: CopilotPlugin,
   id: CommandId,
-  callback: (editor: Editor) => void
+  callback: (editor: Editor) => void,
 ) {
   plugin.addCommand({
     id,
@@ -67,7 +66,7 @@ function addEditorCommand(
 export function addCheckCommand(
   plugin: CopilotPlugin,
   id: CommandId,
-  callback: (checking: boolean) => boolean | void
+  callback: (checking: boolean) => boolean | void,
 ) {
   plugin.addCommand({
     id,
@@ -80,7 +79,7 @@ export function addCheckCommand(
 export function registerCommands(
   plugin: CopilotPlugin,
   prev: CopilotSettings | undefined,
-  next: CopilotSettings
+  next: CopilotSettings,
 ) {
   addEditorCommand(plugin, COMMAND_IDS.COUNT_WORD_AND_TOKENS_SELECTION, async (editor: Editor) => {
     const selectedText = await editor.getSelection();
@@ -184,7 +183,7 @@ export function registerCommands(
     const isMiyoEnabled = shouldUseMiyo(settings);
     if (isMiyoEnabled) {
       new Notice(
-        "Miyo folders are managed in Miyo. Remove the folder there if you want to clear it."
+        "Miyo folders are managed in Miyo. Remove the folder there if you want to clear it.",
       );
       return;
     }
@@ -198,7 +197,7 @@ export function registerCommands(
         "Clear Semantic Index",
         "Clear Index",
         "Cancel",
-        () => resolve(false)
+        () => resolve(false),
       ).open();
     });
     if (!confirmed) return;
@@ -217,7 +216,7 @@ export function registerCommands(
       const { getSettings } = await import("@/settings/model");
       if (shouldUseMiyo(getSettings())) {
         new Notice(
-          "Miyo manages file cleanup automatically. Run Index (refresh) vault to trigger a scan if needed."
+          "Miyo manages file cleanup automatically. Run Index (refresh) vault to trigger a scan if needed.",
         );
         return;
       }
@@ -267,7 +266,7 @@ export function registerCommands(
         "Force Reindex Vault",
         "Continue",
         "Cancel",
-        () => resolve(false)
+        () => resolve(false),
       ).open();
     });
     if (!confirmed) return;
@@ -370,7 +369,7 @@ export function registerCommands(
 
       // Create or update the file in the vault
       const fileName = `Copilot-Indexed-Files-${new Date().toLocaleDateString().replace(/\//g, "-")}.md`;
-      const folderPath = "copilot";
+      const folderPath = COPILOT_FOLDER_ROOT;
       const filePath = `${folderPath}/${fileName}`;
 
       // Ensure destination folder exists (supports mobile and nested)
@@ -443,7 +442,7 @@ export function registerCommands(
 
       // Create the debug file
       const fileName = `Copilot-Embedding-Debug-${activeFile.basename.replace(/[\\/:*?"<>|]/g, "_")}.md`;
-      const folderPath = "copilot";
+      const folderPath = COPILOT_FOLDER_ROOT;
       const filePath = `${folderPath}/${fileName}`;
 
       await ensureFolderExists(folderPath);
@@ -609,7 +608,7 @@ export function registerCommands(
       newCommand,
       async (updatedCommand) => {
         await CustomCommandManager.getInstance().createCommand(updatedCommand);
-      }
+      },
     );
     modal.open();
   });
@@ -620,14 +619,7 @@ export function registerCommands(
     modal.open();
   });
 
-  // Add command to download YouTube script (Copilot Plus only)
   addCommand(plugin, COMMAND_IDS.DOWNLOAD_YOUTUBE_SCRIPT, async () => {
-    const isPlusUser = await checkIsPlusUser();
-    if (!isPlusUser) {
-      new Notice("Download YouTube Script (plus) is a Copilot Plus feature");
-      return;
-    }
-
     const modal = new YoutubeTranscriptModal(plugin.app);
     modal.open();
   });

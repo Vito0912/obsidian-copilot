@@ -1,25 +1,20 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { CustomModel } from "@/aiParams";
-import { BREVILABS_MODELS_BASE_URL, EmbeddingModelProviders, ProviderInfo } from "@/constants";
-import { getDecryptedKey } from "@/encryptionService";
-import { CustomError } from "@/error";
-import { getModelKeyFromModel, getSettings, subscribeToSettingsChange } from "@/settings/model";
-import { err2String, safeFetch } from "@/utils";
 import { CohereEmbeddings } from "@langchain/cohere";
 import { Embeddings } from "@langchain/core/embeddings";
 import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import { OllamaEmbeddings } from "@langchain/ollama";
 import { AzureOpenAIEmbeddings, OpenAIEmbeddings } from "@langchain/openai";
 import { Notice } from "obsidian";
-import { BrevilabsClient } from "./brevilabsClient";
-import { CustomJinaEmbeddings } from "./CustomJinaEmbeddings";
+import { CustomModel } from "@/aiParams";
+import { EmbeddingModelProviders, ProviderInfo } from "@/constants";
+import { getDecryptedKey } from "@/encryptionService";
+import { CustomError } from "@/error";
+import { getModelKeyFromModel, getSettings, subscribeToSettingsChange } from "@/settings/model";
+import { err2String, safeFetch } from "@/utils";
 import { CustomOpenAIEmbeddings } from "./CustomOpenAIEmbeddings";
 
 type EmbeddingConstructorType = new (config: any) => Embeddings;
 
 const EMBEDDING_PROVIDER_CONSTRUCTORS = {
-  [EmbeddingModelProviders.COPILOT_PLUS]: CustomOpenAIEmbeddings,
-  [EmbeddingModelProviders.COPILOT_PLUS_JINA]: CustomJinaEmbeddings,
   [EmbeddingModelProviders.OPENAI]: OpenAIEmbeddings,
   [EmbeddingModelProviders.COHEREAI]: CohereEmbeddings,
   [EmbeddingModelProviders.GOOGLE]: GoogleGenerativeAIEmbeddings,
@@ -47,8 +42,6 @@ export default class EmbeddingManager {
   >;
 
   private readonly providerApiKeyMap: Record<EmbeddingModelProviders, () => string> = {
-    [EmbeddingModelProviders.COPILOT_PLUS]: () => getSettings().plusLicenseKey,
-    [EmbeddingModelProviders.COPILOT_PLUS_JINA]: () => getSettings().plusLicenseKey,
     [EmbeddingModelProviders.OPENAI]: () => getSettings().openAIApiKey,
     [EmbeddingModelProviders.COHEREAI]: () => getSettings().cohereApiKey,
     [EmbeddingModelProviders.GOOGLE]: () => getSettings().googleApiKey,
@@ -96,7 +89,7 @@ export default class EmbeddingManager {
       if (model.enabled) {
         if (
           !Object.values(EmbeddingModelProviders).contains(
-            model.provider as EmbeddingModelProviders
+            model.provider as EmbeddingModelProviders,
           )
         ) {
           console.warn(`Unknown provider: ${model.provider} for embedding model: ${model.name}`);
@@ -124,7 +117,7 @@ export default class EmbeddingManager {
       return emb.modelName as string;
     } else {
       throw new Error(
-        `Embeddings instance missing model or modelName properties: ${embeddingsInstance}`
+        `Embeddings instance missing model or modelName properties: ${embeddingsInstance}`,
       );
     }
   }
@@ -147,26 +140,10 @@ export default class EmbeddingManager {
 
     const customModel = this.getCustomModel(embeddingModelKey);
 
-    // Check if model is plus-exclusive but user is not a plus user
-    if (customModel.plusExclusive && !getSettings().isPlusUser) {
-      new Notice("Plus-only model, please consider upgrading to Plus to access it.");
-      throw new CustomError("Plus-only model selected but user is not on Plus plan");
-    }
-
-    // Check if model is believer-exclusive but user is not on believer plan
-    if (customModel.believerExclusive) {
-      const brevilabsClient = BrevilabsClient.getInstance();
-      const result = await brevilabsClient.validateLicenseKey();
-      if (!result.plan || result.plan.toLowerCase() !== "believer") {
-        new Notice("Believer-only model, please consider upgrading to Believer to access it.");
-        throw new CustomError("Believer-only model selected but user is not on Believer plan");
-      }
-    }
-
     const selectedModel = EmbeddingManager.modelMap[embeddingModelKey];
     if (!selectedModel.hasApiKey) {
       throw new CustomError(
-        `API key is not provided for the embedding model: ${embeddingModelKey}`
+        `API key is not provided for the embedding model: ${embeddingModelKey}`,
       );
     }
 
@@ -177,7 +154,7 @@ export default class EmbeddingManager {
       return EmbeddingManager.embeddingModel;
     } catch (error) {
       throw new CustomError(
-        `Error creating embedding model: ${embeddingModelKey}. ${error.message}`
+        `Error creating embedding model: ${embeddingModelKey}. ${error.message}`,
       );
     }
   }
@@ -209,27 +186,6 @@ export default class EmbeddingManager {
         ConstructorParameters<EmbeddingProviderConstructorMap[K]>[0]
       >;
     } = {
-      [EmbeddingModelProviders.COPILOT_PLUS]: {
-        modelName,
-        apiKey: await getDecryptedKey(settings.plusLicenseKey),
-        timeout: 10000,
-        batchSize: getSettings().embeddingBatchSize,
-        configuration: {
-          baseURL: BREVILABS_MODELS_BASE_URL,
-          fetch: customModel.enableCors ? safeFetch : undefined,
-        },
-      },
-      [EmbeddingModelProviders.COPILOT_PLUS_JINA]: {
-        model: modelName,
-        apiKey: await getDecryptedKey(settings.plusLicenseKey),
-        timeout: 10000,
-        batchSize: getSettings().embeddingBatchSize,
-        dimensions: customModel.dimensions,
-        baseUrl: BREVILABS_MODELS_BASE_URL + "/embeddings",
-        configuration: {
-          fetch: customModel.enableCors ? safeFetch : undefined,
-        },
-      },
       [EmbeddingModelProviders.OPENAI]: {
         modelName,
         apiKey: await getDecryptedKey(customModel.apiKey || settings.openAIApiKey),
@@ -328,7 +284,7 @@ export default class EmbeddingManager {
         // Second try with CORS
         await tryPing(true);
         new Notice(
-          "Connection successful, but requires CORS to be enabled. Please enable CORS for this model once you add it above."
+          "Connection successful, but requires CORS to be enabled. Please enable CORS for this model once you add it above.",
         );
         return true;
       } catch (error) {

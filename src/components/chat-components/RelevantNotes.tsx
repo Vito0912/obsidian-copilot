@@ -1,22 +1,3 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { HelpTooltip } from "@/components/ui/help-tooltip";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useChatInput } from "@/context/ChatInputContext";
-import { useActiveFile } from "@/hooks/useActiveFile";
-import { useNoteDrag } from "@/hooks/useNoteDrag";
-import { cn } from "@/lib/utils";
-import { logWarn } from "@/logger";
-import { SemanticSearchToggleModal } from "@/components/modals/SemanticSearchToggleModal";
-import { shouldUseMiyo } from "@/miyo/miyoUtils";
-import {
-  findRelevantNotes,
-  getSimilarityCategory,
-  RelevantNoteEntry,
-} from "@/search/findRelevantNotes";
-import { onIndexChanged } from "@/search/indexSignal";
 import {
   ArrowRight,
   ChevronDown,
@@ -29,6 +10,25 @@ import {
 } from "lucide-react";
 import { Notice, TFile } from "obsidian";
 import React, { memo, useCallback, useEffect, useState } from "react";
+import { SemanticSearchToggleModal } from "@/components/modals/SemanticSearchToggleModal";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { HelpTooltip } from "@/components/ui/help-tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useChatInput } from "@/context/ChatInputContext";
+import { useActiveFile } from "@/hooks/useActiveFile";
+import { useNoteDrag } from "@/hooks/useNoteDrag";
+import { cn } from "@/lib/utils";
+import { logWarn } from "@/logger";
+import { shouldUseMiyo } from "@/miyo/miyoUtils";
+import {
+  findRelevantNotes,
+  getSimilarityCategory,
+  RelevantNoteEntry,
+} from "@/search/findRelevantNotes";
+import { onIndexChanged } from "@/search/indexSignal";
 
 function useRelevantNotes(refresher: number) {
   const [relevantNotes, setRelevantNotes] = useState<RelevantNoteEntry[]>([]);
@@ -314,7 +314,7 @@ export const RelevantNotes = memo(
             });
             setRefresher(refresher + 1);
           },
-          true // enabling
+          true, // enabling
         ).open();
       } else {
         // Semantic search is on but index missing — build it
@@ -330,7 +330,7 @@ export const RelevantNotes = memo(
       <div
         className={cn(
           "tw-w-full tw-border tw-border-solid tw-border-transparent tw-border-b-border tw-pb-2",
-          className
+          className,
         )}
       >
         <Collapsible open={isOpen} onOpenChange={setIsOpen}>
@@ -423,7 +423,7 @@ export const RelevantNotes = memo(
         </Collapsible>
       </div>
     );
-  }
+  },
 );
 
 RelevantNotes.displayName = "RelevantNotes";

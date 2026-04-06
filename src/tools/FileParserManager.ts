@@ -1,15 +1,13 @@
-import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
+import { FileSystemAdapter, Notice, TFile, Vault } from "obsidian";
 import { ProjectConfig } from "@/aiParams";
 import { PDFCache } from "@/cache/pdfCache";
 import { ProjectContextCache } from "@/cache/projectContextCache";
 import { logError, logInfo, logWarn } from "@/logger";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import { getMiyoCustomUrl } from "@/miyo/miyoUtils";
-import { isSelfHostModeValid } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { saveConvertedDocOutput as saveConvertedDocOutputCore } from "@/utils/convertedDocOutput";
 import { extractRetryTime, isRateLimitError } from "@/utils/rateLimitUtils";
-import { FileSystemAdapter, Notice, TFile, Vault } from "obsidian";
 import { CanvasLoader } from "./CanvasLoader";
 
 interface FileParser {
@@ -23,7 +21,7 @@ interface FileParser {
 export async function saveConvertedDocOutput(
   file: TFile,
   content: string,
-  vault: Vault
+  vault: Vault,
 ): Promise<void> {
   const outputFolder = getSettings().convertedDocOutputFolder ?? "";
   await saveConvertedDocOutputCore(file, content, vault, outputFolder);
@@ -111,12 +109,10 @@ export class MarkdownParser implements FileParser {
 
 export class PDFParser implements FileParser {
   supportedExtensions = ["pdf"];
-  private brevilabsClient: BrevilabsClient;
   private pdfCache: PDFCache;
   private selfHostPdfParser: SelfHostPdfParser;
 
-  constructor(brevilabsClient: BrevilabsClient) {
-    this.brevilabsClient = brevilabsClient;
+  constructor() {
     this.pdfCache = PDFCache.getInstance();
     this.selfHostPdfParser = new SelfHostPdfParser();
   }
@@ -135,7 +131,7 @@ export class PDFParser implements FileParser {
       }
 
       const settings = getSettings();
-      if (isSelfHostModeValid() && settings.enableMiyo && file.extension.toLowerCase() === "pdf") {
+      if (settings.enableMiyo && file.extension.toLowerCase() === "pdf") {
         const miyoResult = await this.selfHostPdfParser.parsePdf(file, vault);
         if (miyoResult && "content" in miyoResult) {
           await this.pdfCache.set(file, {
@@ -147,19 +143,23 @@ export class PDFParser implements FileParser {
         }
 
         if (miyoResult && "error" in miyoResult) {
-          // Self-host mode: do NOT fall back to cloud API to preserve privacy.
           logWarn(`[PDFParser] Miyo parse failed for ${file.path}: ${miyoResult.error}`);
-          return `[Error: Could not extract content from PDF ${file.basename}. ${miyoResult.error}]`;
+          // Fall through to SelfHostPdfParser direct attempt
         }
       }
 
-      // If not in cache, read the file and call the API
-      const binaryContent = await vault.readBinary(file);
-      logInfo("Calling pdf4llm API for:", file.path);
-      const pdf4llmResponse = await this.brevilabsClient.pdf4llm(binaryContent);
-      await this.pdfCache.set(file, pdf4llmResponse);
-      await saveConvertedDocOutput(file, pdf4llmResponse.response, vault);
-      return pdf4llmResponse.response;
+      // Try direct SelfHostPdfParser as last resort
+      const directResult = await this.selfHostPdfParser.parsePdf(file, vault);
+      if (directResult && "content" in directResult) {
+        await this.pdfCache.set(file, {
+          response: directResult.content,
+          elapsed_time_ms: 0,
+        });
+        await saveConvertedDocOutput(file, directResult.content, vault);
+        return directResult.content;
+      }
+
+      return `[Error: Could not extract content from PDF ${file.basename}. No PDF processing service is configured.]`;
     } catch (error) {
       logError(`Error extracting content from PDF ${file.path}:`, error);
       return `[Error: Could not extract content from PDF ${file.basename}]`;
@@ -297,7 +297,6 @@ export class Docs4LLMParser implements FileParser {
     "wav",
     "webm",
   ];
-  private brevilabsClient: BrevilabsClient;
   private projectContextCache: ProjectContextCache;
   private selfHostPdfParser: SelfHostPdfParser;
   private currentProject: ProjectConfig | null;
@@ -307,8 +306,7 @@ export class Docs4LLMParser implements FileParser {
     Docs4LLMParser.lastRateLimitNoticeTime = 0;
   }
 
-  constructor(brevilabsClient: BrevilabsClient, project: ProjectConfig | null = null) {
-    this.brevilabsClient = brevilabsClient;
+  constructor(project: ProjectConfig | null = null) {
     this.projectContextCache = ProjectContextCache.getInstance();
     this.selfHostPdfParser = new SelfHostPdfParser();
     this.currentProject = project;
@@ -317,7 +315,7 @@ export class Docs4LLMParser implements FileParser {
   async parseFile(file: TFile, vault: Vault): Promise<string> {
     try {
       logInfo(
-        `[Docs4LLMParser] Project ${this.currentProject?.name}: Parsing ${file.extension} file: ${file.path}`
+        `[Docs4LLMParser] Project ${this.currentProject?.name}: Parsing ${file.extension} file: ${file.path}`,
       );
 
       if (!this.currentProject) {
@@ -327,103 +325,65 @@ export class Docs4LLMParser implements FileParser {
 
       const cachedContent = await this.projectContextCache.getOrReuseFileContext(
         this.currentProject,
-        file.path
+        file.path,
       );
       if (cachedContent) {
         logInfo(
-          `[Docs4LLMParser] Project ${this.currentProject.name}: Using cached content for: ${file.path}`
+          `[Docs4LLMParser] Project ${this.currentProject.name}: Using cached content for: ${file.path}`,
         );
         // Ensure output file exists even on cache hit (user may have just enabled the setting)
         await saveConvertedDocOutput(file, cachedContent, vault);
         return cachedContent;
       }
       logInfo(
-        `[Docs4LLMParser] Project ${this.currentProject.name}: Cache miss for: ${file.path}. Proceeding to API call.`
+        `[Docs4LLMParser] Project ${this.currentProject.name}: Cache miss for: ${file.path}. Proceeding to API call.`,
       );
 
       // For PDFs, try Miyo first when self-host mode is active
-      if (
-        isSelfHostModeValid() &&
-        getSettings().enableMiyo &&
-        file.extension.toLowerCase() === "pdf"
-      ) {
+      if (getSettings().enableMiyo && file.extension.toLowerCase() === "pdf") {
         const miyoResult = await this.selfHostPdfParser.parsePdf(file, vault);
         if (miyoResult && "content" in miyoResult) {
           await this.projectContextCache.setFileContext(
             this.currentProject,
             file.path,
-            miyoResult.content
+            miyoResult.content,
           );
           await saveConvertedDocOutput(file, miyoResult.content, vault);
           logInfo(
-            `[Docs4LLMParser] Project ${this.currentProject.name}: Parsed PDF via Miyo: ${file.path}`
+            `[Docs4LLMParser] Project ${this.currentProject.name}: Parsed PDF via Miyo: ${file.path}`,
           );
           return miyoResult.content;
         }
         if (miyoResult && "error" in miyoResult) {
-          // Self-host mode: do NOT fall back to cloud API to preserve privacy.
-          // Throw so executeWithProcessTracking marks this file as failed/retriable.
           throw new Error(`Miyo failed to parse ${file.basename}: ${miyoResult.error}`);
         }
       }
 
-      const binaryContent = await vault.readBinary(file);
-
-      logInfo(
-        `[Docs4LLMParser] Project ${this.currentProject.name}: Calling docs4llm API for: ${file.path}`
-      );
-      const docs4llmResponse = await this.brevilabsClient.docs4llm(binaryContent, file.extension);
-
-      if (!docs4llmResponse || !docs4llmResponse.response) {
-        throw new Error("Empty response from docs4llm API");
+      // For PDFs without Miyo, try direct SelfHostPdfParser
+      if (file.extension.toLowerCase() === "pdf") {
+        const directResult = await this.selfHostPdfParser.parsePdf(file, vault);
+        if (directResult && "content" in directResult) {
+          await this.projectContextCache.setFileContext(
+            this.currentProject,
+            file.path,
+            directResult.content,
+          );
+          await saveConvertedDocOutput(file, directResult.content, vault);
+          return directResult.content;
+        }
+        throw new Error(
+          `Could not parse PDF ${file.basename}. No PDF processing service configured.`,
+        );
       }
 
-      // Extract markdown content from response
-      let content = "";
-      if (typeof docs4llmResponse.response === "string") {
-        content = docs4llmResponse.response;
-      } else if (Array.isArray(docs4llmResponse.response)) {
-        // Handle array of documents from docs4llm
-        const markdownParts: string[] = [];
-        for (const doc of docs4llmResponse.response) {
-          if (doc.content) {
-            // Prioritize markdown content, then fallback to text content
-            if (doc.content.md) {
-              markdownParts.push(doc.content.md);
-            } else if (doc.content.text) {
-              markdownParts.push(doc.content.text);
-            }
-          }
-        }
-        content = markdownParts.join("\n\n");
-      } else if (typeof docs4llmResponse.response === "object") {
-        // Handle single object response (backward compatibility)
-        if (docs4llmResponse.response.md) {
-          content = docs4llmResponse.response.md;
-        } else if (docs4llmResponse.response.text) {
-          content = docs4llmResponse.response.text;
-        } else if (docs4llmResponse.response.content) {
-          content = docs4llmResponse.response.content;
-        } else {
-          // If no markdown/text/content field, stringify the entire response
-          content = JSON.stringify(docs4llmResponse.response, null, 2);
-        }
-      } else {
-        content = String(docs4llmResponse.response);
-      }
-
-      // Cache the converted content
-      await this.projectContextCache.setFileContext(this.currentProject, file.path, content);
-      await saveConvertedDocOutput(file, content, vault);
-
-      logInfo(
-        `[Docs4LLMParser] Project ${this.currentProject.name}: Successfully processed and cached: ${file.path}`
+      // Non-PDF document types: no longer supported without external service
+      throw new Error(
+        "Document conversion for this file type requires a configured document processing service.",
       );
-      return content;
     } catch (error) {
       logError(
         `[Docs4LLMParser] Project ${this.currentProject?.name}: Error processing file ${file.path}:`,
-        error
+        error,
       );
 
       // Check if this is a rate limit error and show user-friendly notice
@@ -449,7 +409,7 @@ export class Docs4LLMParser implements FileParser {
 
     new Notice(
       `⚠️ Rate limit exceeded for document processing. Please try again in ${retryTime}. Having fewer non-markdown files in the project will help.`,
-      10000 // Show notice for 10 seconds
+      10000, // Show notice for 10 seconds
     );
   }
 
@@ -473,21 +433,16 @@ class DocxParser implements FileParser {
 export class FileParserManager {
   private parsers: Map<string, FileParser> = new Map();
 
-  constructor(
-    brevilabsClient: BrevilabsClient,
-    _vault: Vault,
-    isProjectMode: boolean = false,
-    project: ProjectConfig | null = null
-  ) {
+  constructor(_vault: Vault, isProjectMode: boolean = false, project: ProjectConfig | null = null) {
     // Register parsers
     this.registerParser(new MarkdownParser());
 
     // In project mode, use Docs4LLMParser for all supported files including PDFs
-    this.registerParser(new Docs4LLMParser(brevilabsClient, project));
+    this.registerParser(new Docs4LLMParser(project));
 
     // Only register PDFParser when not in project mode
     if (!isProjectMode) {
-      this.registerParser(new PDFParser(brevilabsClient));
+      this.registerParser(new PDFParser());
     }
 
     this.registerParser(new CanvasParser());

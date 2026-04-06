@@ -1,8 +1,8 @@
 import {
-  formatSearchResultsForLLM,
-  formatSearchResultStringForLLM,
   extractSourcesFromSearchResults,
   formatMetadataOnlyDocuments,
+  formatSearchResultStringForLLM,
+  formatSearchResultsForLLM,
   isFilterOnlyResults,
   isTimeDominantResults,
 } from "./searchResultUtils";
@@ -45,7 +45,7 @@ describe("searchResultUtils", () => {
 
       const result = formatSearchResultsForLLM(documents);
       expect(result).toContain(
-        `<document>\n<id>1</id>\n<title>Test Document</title>\n<path>path/to/document.md</path>`
+        `<document>\n<id>1</id>\n<title>Test Document</title>\n<path>path/to/document.md</path>`,
       );
       expect(result).toContain(`<modified>2024-01-15T10:30:00.000Z</modified>`);
       expect(result).toContain(`<content>\nThis is the content\n</content>\n</document>`);
@@ -301,7 +301,7 @@ describe("searchResultUtils", () => {
       const docs = [{ title: "Doc1", content: "Content" }];
       const result = formatMetadataOnlyDocuments(docs);
       expect(result).toContain(
-        'note="These results contain titles and metadata only. To read the full content of a note, call the readNote tool with its path."'
+        'note="These results contain titles and metadata only. To read the full content of a note, call the readNote tool with its path."',
       );
     });
 

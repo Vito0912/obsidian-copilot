@@ -1,6 +1,6 @@
+import { TFile } from "obsidian";
 import * as settingsModel from "@/settings/model";
 import * as utils from "@/utils";
-import { TFile } from "obsidian";
 import {
   categorizePatterns,
   createPatternSettingsValue,
@@ -24,14 +24,6 @@ jest.mock("obsidian", () => ({
     close() {}
   },
   Notice: jest.fn(),
-}));
-
-jest.mock("@/LLMProviders/brevilabsClient", () => ({
-  BrevilabsClient: {
-    getInstance: jest.fn().mockReturnValue({
-      validateLicenseKey: jest.fn().mockResolvedValue({ isValid: true, plan: "believer" }),
-    }),
-  },
 }));
 
 // Create test files using the mocked TFile

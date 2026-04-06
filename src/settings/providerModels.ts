@@ -407,7 +407,6 @@ export interface ProviderResponseMap {
   [ChatModelProviders.XAI]: XAIModelResponse;
   [ChatModelProviders.OPENROUTERAI]: OpenRouterAIModelResponse;
   [ChatModelProviders.SILICONFLOW]: SiliconFlowModelResponse;
-  [ChatModelProviders.COPILOT_PLUS]: null;
   [ChatModelProviders.AZURE_OPENAI]: null;
   [ChatModelProviders.AMAZON_BEDROCK]: unknown;
   [ChatModelProviders.GITHUB_COPILOT]: GitHubCopilotModelResponse;
@@ -415,7 +414,7 @@ export interface ProviderResponseMap {
 
 // Adapter type definition - converts provider-specific models to standard format
 export type ModelAdapter<T extends SettingKeyProviders> = (
-  data: ProviderResponseMap[T]
+  data: ProviderResponseMap[T],
 ) => StandardModel[];
 
 // Create adapter function type

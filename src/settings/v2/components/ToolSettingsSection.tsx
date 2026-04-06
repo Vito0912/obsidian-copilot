@@ -2,8 +2,7 @@ import React from "react";
 import { SettingItem } from "@/components/ui/setting-item";
 import { AGENT_MAX_ITERATIONS_LIMIT } from "@/constants";
 import { updateSetting, useSettingsValue } from "@/settings/model";
-import { ToolDefinition } from "@/tools/ToolRegistry";
-import { ToolRegistry } from "@/tools/ToolRegistry";
+import { ToolDefinition, ToolRegistry } from "@/tools/ToolRegistry";
 
 export const ToolSettingsSection: React.FC = () => {
   const settings = useSettingsValue();
@@ -43,7 +42,7 @@ export const ToolSettingsSection: React.FC = () => {
 
   const renderToolsByCategory = () => {
     const categories = Array.from(toolsByCategory.entries()).filter(([_, tools]) =>
-      tools.some((t) => configurableTools.includes(t))
+      tools.some((t) => configurableTools.includes(t)),
     );
 
     return categories.map(([category, tools]) => {
@@ -54,7 +53,7 @@ export const ToolSettingsSection: React.FC = () => {
       // CLI tools get a special grouped section with a single master toggle
       if (category === "cli") {
         const allEnabled = configurableInCategory.every(({ metadata }) =>
-          enabledToolIds.has(metadata.id)
+          enabledToolIds.has(metadata.id),
         );
 
         return (

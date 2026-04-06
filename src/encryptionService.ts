@@ -1,6 +1,6 @@
-import { type CopilotSettings } from "@/settings/model";
 import { Buffer } from "buffer";
 import { Platform } from "obsidian";
+import { type CopilotSettings } from "@/settings/model";
 
 // @ts-ignore
 let safeStorageInternal: Electron.SafeStorage | null = null;
@@ -10,7 +10,6 @@ function getSafeStorage() {
     return safeStorageInternal;
   }
   // Dynamically import electron to access safeStorage
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
   safeStorageInternal = require("electron")?.remote?.safeStorage;
   return safeStorageInternal;
 }
@@ -34,7 +33,7 @@ async function getEncryptionKey(): Promise<CryptoKey> {
 }
 
 export async function encryptAllKeys(
-  settings: Readonly<CopilotSettings>
+  settings: Readonly<CopilotSettings>,
 ): Promise<Readonly<CopilotSettings>> {
   if (!settings.enableEncryption) {
     return settings;
@@ -43,9 +42,8 @@ export async function encryptAllKeys(
   const keysToEncrypt = Object.keys(settings).filter(
     (key) =>
       key.toLowerCase().includes("apikey") ||
-      key === "plusLicenseKey" ||
       key === "githubCopilotAccessToken" ||
-      key === "githubCopilotToken"
+      key === "githubCopilotToken",
   );
 
   for (const key of keysToEncrypt) {
@@ -58,7 +56,7 @@ export async function encryptAllKeys(
       settings.activeModels.map(async (model) => ({
         ...model,
         apiKey: await getEncryptedKey(model.apiKey || ""),
-      }))
+      })),
     );
   }
 
@@ -67,7 +65,7 @@ export async function encryptAllKeys(
       settings.activeEmbeddingModels.map(async (model) => ({
         ...model,
         apiKey: await getEncryptedKey(model.apiKey || ""),
-      }))
+      })),
     );
   }
 

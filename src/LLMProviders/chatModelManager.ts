@@ -1,15 +1,30 @@
+import { HarmBlockThreshold, HarmCategory } from "@google/generative-ai";
+import { ChatAnthropic } from "@langchain/anthropic";
+import { ChatCohere } from "@langchain/cohere";
+import { BaseLanguageModel } from "@langchain/core/language_models/base";
+import { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { ChatDeepSeek } from "@langchain/deepseek";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { ChatGroq } from "@langchain/groq";
+import { ChatMistralAI } from "@langchain/mistralai";
+import { ChatOllama } from "@langchain/ollama";
+import { ChatOpenAI } from "@langchain/openai";
+import { ChatXAI } from "@langchain/xai";
+import { Notice } from "obsidian";
 import { CustomModel, getModelKey, ModelConfig } from "@/aiParams";
 import {
-  BREVILABS_MODELS_BASE_URL,
-  BUILTIN_CHAT_MODELS,
   ChatModelProviders,
   DEFAULT_OLLAMA_NUM_CTX,
   ModelCapability,
   ProviderInfo,
 } from "@/constants";
 import { getDecryptedKey } from "@/encryptionService";
+import { MissingApiKeyError } from "@/error";
+import { BedrockChatModel, BedrockChatModelFields } from "@/LLMProviders/BedrockChatModel";
+import { ChatLMStudio } from "@/LLMProviders/ChatLMStudio";
+import { ChatOpenRouter } from "@/LLMProviders/ChatOpenRouter";
+import { GitHubCopilotChatModel } from "@/LLMProviders/githubCopilot/GitHubCopilotChatModel";
 import { logError, logInfo } from "@/logger";
-import { isPlusEnabled } from "@/plusUtils";
 import {
   CopilotSettings,
   getModelKeyFromModel,
@@ -24,24 +39,6 @@ import {
   safeFetch,
   safeFetchNoThrow,
 } from "@/utils";
-import { HarmBlockThreshold, HarmCategory } from "@google/generative-ai";
-import { ChatAnthropic } from "@langchain/anthropic";
-import { ChatCohere } from "@langchain/cohere";
-import { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { BaseLanguageModel } from "@langchain/core/language_models/base";
-import { ChatDeepSeek } from "@langchain/deepseek";
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
-import { ChatGroq } from "@langchain/groq";
-import { ChatMistralAI } from "@langchain/mistralai";
-import { ChatOllama } from "@langchain/ollama";
-import { ChatOpenAI } from "@langchain/openai";
-import { ChatXAI } from "@langchain/xai";
-import { MissingApiKeyError, MissingPlusLicenseError } from "@/error";
-import { Notice } from "obsidian";
-import { ChatOpenRouter } from "./ChatOpenRouter";
-import { ChatLMStudio } from "./ChatLMStudio";
-import { BedrockChatModel, type BedrockChatModelFields } from "./BedrockChatModel";
-import { GitHubCopilotChatModel } from "@/LLMProviders/githubCopilot/GitHubCopilotChatModel";
 
 // Patch BaseLanguageModel.prototype.getNumTokens once at module load to prevent
 // tiktoken CDN fetches. LangChain's default getNumTokens() downloads a ~3MB BPE
@@ -49,7 +46,7 @@ import { GitHubCopilotChatModel } from "@/LLMProviders/githubCopilot/GitHubCopil
 // unreachable. This char/4 estimation is the same fallback LangChain uses internally
 // before tiktoken loads. Actual token usage comes from API response metadata.
 (BaseLanguageModel.prototype as any).getNumTokens = async (
-  content: string | Array<{ type: string; text?: string }>
+  content: string | Array<{ type: string; text?: string }>,
 ) => {
   const text =
     typeof content === "string"
@@ -75,7 +72,6 @@ const CHAT_PROVIDER_CONSTRUCTORS = {
   [ChatModelProviders.GROQ]: ChatGroq,
   [ChatModelProviders.OPENAI_FORMAT]: ChatOpenAI,
   [ChatModelProviders.SILICONFLOW]: ChatOpenAI,
-  [ChatModelProviders.COPILOT_PLUS]: ChatOpenRouter,
   [ChatModelProviders.MISTRAL]: ChatMistralAI,
   [ChatModelProviders.DEEPSEEK]: ChatDeepSeek,
   [ChatModelProviders.AMAZON_BEDROCK]: BedrockChatModel,
@@ -139,7 +135,6 @@ export default class ChatModelManager {
     [ChatModelProviders.OLLAMA]: () => "default-key",
     [ChatModelProviders.LM_STUDIO]: () => "default-key",
     [ChatModelProviders.OPENAI_FORMAT]: () => "default-key",
-    [ChatModelProviders.COPILOT_PLUS]: () => getSettings().plusLicenseKey,
     [ChatModelProviders.MISTRAL]: () => getSettings().mistralApiKey,
     [ChatModelProviders.DEEPSEEK]: () => getSettings().deepseekApiKey,
     [ChatModelProviders.AMAZON_BEDROCK]: () => getSettings().amazonBedrockApiKey,
@@ -172,7 +167,7 @@ export default class ChatModelManager {
   private getTemperatureForModel(
     modelInfo: ModelInfo,
     customModel: CustomModel,
-    settings: CopilotSettings
+    settings: CopilotSettings,
   ): number | undefined {
     // Thinking-enabled models don't accept temperature
     if (modelInfo.isThinkingEnabled) {
@@ -225,7 +220,7 @@ export default class ChatModelManager {
           modelName,
           customModel.maxTokens ?? settings.maxTokens,
           customModel.temperature ?? settings.temperature,
-          customModel
+          customModel,
         ),
       },
       [ChatModelProviders.ANTHROPIC]: {
@@ -274,7 +269,7 @@ export default class ChatModelManager {
             modelName,
             customModel.maxTokens ?? settings.maxTokens,
             customModel.temperature ?? settings.temperature,
-            customModel
+            customModel,
           ),
         };
       })(),
@@ -316,10 +311,6 @@ export default class ChatModelManager {
         configuration: {
           baseURL: customModel.baseUrl || "https://openrouter.ai/api/v1",
           fetch: customModel.enableCors ? safeFetch : undefined,
-          defaultHeaders: {
-            "HTTP-Referer": "https://obsidiancopilot.com",
-            "X-Title": "Obsidian Copilot",
-          },
         },
         // Enable reasoning if the model has the reasoning capability
         enableReasoning: customModel.capabilities?.includes(ModelCapability.REASONING) ?? false,
@@ -381,7 +372,7 @@ export default class ChatModelManager {
           modelName,
           customModel.maxTokens ?? settings.maxTokens,
           customModel.temperature ?? settings.temperature,
-          customModel
+          customModel,
         ),
       },
       [ChatModelProviders.SILICONFLOW]: {
@@ -395,16 +386,8 @@ export default class ChatModelManager {
           modelName,
           customModel.maxTokens ?? settings.maxTokens,
           customModel.temperature ?? settings.temperature,
-          customModel
+          customModel,
         ),
-      },
-      [ChatModelProviders.COPILOT_PLUS]: {
-        modelName: modelName,
-        apiKey: await getDecryptedKey(settings.plusLicenseKey),
-        configuration: {
-          baseURL: BREVILABS_MODELS_BASE_URL,
-          fetch: safeFetch,
-        },
       },
       [ChatModelProviders.MISTRAL]: {
         model: modelName,
@@ -441,14 +424,14 @@ export default class ChatModelManager {
         modelName,
         settings,
         maxTokens,
-        resolvedTemperature
+        resolvedTemperature,
       );
     }
 
     // Get provider-specific parameters (like topP, frequencyPenalty) that the provider supports
     const providerSpecificParams = this.getProviderSpecificParams(
       customModel.provider as ChatModelProviders,
-      customModel
+      customModel,
     );
 
     // LangChain 0.6.6 handles token configuration for special models internally
@@ -477,14 +460,14 @@ export default class ChatModelManager {
     modelName: string,
     maxTokens: number,
     _temperature: number | undefined,
-    customModel?: CustomModel
+    customModel?: CustomModel,
   ) {
     const settings = getSettings();
     const modelInfo = getModelInfo(modelName);
     const resolvedTemperature = this.getTemperatureForModel(
       modelInfo,
       customModel || ({} as CustomModel),
-      settings
+      settings,
     );
 
     const config: any = {
@@ -531,12 +514,12 @@ export default class ChatModelManager {
     modelName: string,
     settings: CopilotSettings,
     maxTokens: number,
-    temperature: number | undefined
+    temperature: number | undefined,
   ): Promise<BedrockChatModelFields> {
     const apiKeySource = customModel.apiKey || settings.amazonBedrockApiKey;
     if (!apiKeySource) {
       throw new Error(
-        "Amazon Bedrock API key is not configured. Provide a key in Settings > API Keys or the model definition."
+        "Amazon Bedrock API key is not configured. Provide a key in Settings > API Keys or the model definition.",
       );
     }
 
@@ -633,7 +616,7 @@ export default class ChatModelManager {
     ChatModelManager.modelMap = {};
     const modelMap = ChatModelManager.modelMap;
 
-    const allModels = activeModels ?? BUILTIN_CHAT_MODELS;
+    const allModels = activeModels ?? [];
 
     allModels.forEach((model) => {
       if (model.enabled) {
@@ -694,7 +677,7 @@ export default class ChatModelManager {
 
   /**
    * Helper to validate a model config has valid credentials and meets entitlement requirements.
-   * Does NOT check believerExclusive - that's validated at usage time, not selection time.
+   * Does NOT check model exclusivity - that's validated at usage time, not selection time.
    */
   private isModelConfigValid(model: CustomModel, settings: CopilotSettings): boolean {
     const modelKey = getModelKeyFromModel(model);
@@ -705,21 +688,14 @@ export default class ChatModelManager {
       return false;
     }
 
-    // Check Copilot Plus entitlement requirements (bypassed in self-host mode)
-    if (model.plusExclusive && !isPlusEnabled()) {
-      return false;
-    }
-
     return true;
   }
-
   /**
    * Resolves the active chat model for temperature override operations.
    * Uses a single source of truth: getModelKey() -> findCustomModel()
    * Falls back to first valid model in settings.activeModels if current selection is invalid.
    *
-   * Note: believerExclusive models are trusted if explicitly selected by the user,
-   * but skipped in fallback to avoid selecting them for non-Believer users.
+   * Falls back to first valid model in settings.activeModels if current selection is invalid.
    */
   private resolveModelForTemperatureOverride(): CustomModel {
     const settings = getSettings();
@@ -730,7 +706,7 @@ export default class ChatModelManager {
       if (currentModelKey) {
         const model = findCustomModel(currentModelKey, settings.activeModels);
 
-        // Validate it (trust believerExclusive if user selected it)
+        // Validate it
         if (this.isModelConfigValid(model, settings)) {
           return model;
         }
@@ -740,9 +716,9 @@ export default class ChatModelManager {
     }
 
     // Fallback: Find first valid model in settings.activeModels
-    // Skip believerExclusive models in fallback to avoid selecting them for non-Believer users
+    // Skip to first valid enabled model
     for (const model of settings.activeModels) {
-      if (model.enabled && !model.believerExclusive && this.isModelConfigValid(model, settings)) {
+      if (model.enabled && this.isModelConfigValid(model, settings)) {
         return model;
       }
     }
@@ -750,7 +726,7 @@ export default class ChatModelManager {
     // No valid model found
     throw new Error(
       "No valid chat model available for temperature override. " +
-        "Please check your API key settings and ensure at least one model is properly configured."
+        "Please check your API key settings and ensure at least one model is properly configured.",
     );
   }
 
@@ -799,11 +775,6 @@ export default class ChatModelManager {
     }
     if (!selectedModel.hasApiKey) {
       const errorMessage = `API key is not provided for the model: ${modelKey}.`;
-      if (model.provider === ChatModelProviders.COPILOT_PLUS) {
-        throw new MissingPlusLicenseError(
-          "Copilot Plus license key is not configured. Please enter your license key in the Copilot Plus section at the top of Basic Settings."
-        );
-      }
       throw new MissingApiKeyError(errorMessage);
     }
 
@@ -874,7 +845,6 @@ export default class ChatModelManager {
     const tryPing = async (enableCors: boolean) => {
       const modelToTest = { ...model, enableCors };
       const modelConfig = await this.getModelConfig(modelToTest);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { streaming, maxTokens, maxCompletionTokens, ...pingConfig } = modelConfig;
 
       // Check model capabilities to determine appropriate maxTokens
@@ -919,7 +889,7 @@ export default class ChatModelManager {
         // Second try with CORS
         await tryPing(true);
         new Notice(
-          "Connection successful, but requires CORS to be enabled. Please enable CORS for this model once you add it above."
+          "Connection successful, but requires CORS to be enabled. Please enable CORS for this model once you add it above.",
         );
         return true;
       } catch (error) {

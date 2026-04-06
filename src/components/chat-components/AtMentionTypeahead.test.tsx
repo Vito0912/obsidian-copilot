@@ -3,8 +3,9 @@
  *
  * Tests keyboard navigation skipping disabled options and preventing selection of disabled items.
  */
+
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
 import { AtMentionTypeahead } from "./AtMentionTypeahead";
 
 // Mock scrollIntoView for jsdom
@@ -39,7 +40,6 @@ describe("AtMentionTypeahead", () => {
     isOpen: true,
     onClose: jest.fn(),
     onSelect: jest.fn(),
-    isCopilotPlus: false,
     currentActiveFile: null,
   };
 

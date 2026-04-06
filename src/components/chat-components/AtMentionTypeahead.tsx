@@ -1,19 +1,18 @@
-import React, { useCallback, useEffect, useState } from "react";
 import { TFile } from "obsidian";
-import { TypeaheadMenuPopover } from "./TypeaheadMenuPopover";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  useAtMentionCategories,
   AtMentionCategory,
   AtMentionOption,
   CategoryOption,
+  useAtMentionCategories,
 } from "./hooks/useAtMentionCategories";
 import { useAtMentionSearch } from "./hooks/useAtMentionSearch";
+import { TypeaheadMenuPopover } from "./TypeaheadMenuPopover";
 
 interface AtMentionTypeaheadProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (category: AtMentionCategory, data: any) => void;
-  isCopilotPlus?: boolean;
+  onSelect: (category: AtMentionCategory, data: unknown) => void;
   currentActiveFile?: TFile | null;
 }
 
@@ -30,7 +29,6 @@ export function AtMentionTypeahead({
   isOpen,
   onClose,
   onSelect,
-  isCopilotPlus = false,
   currentActiveFile = null,
 }: AtMentionTypeaheadProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -42,16 +40,15 @@ export function AtMentionTypeahead({
     mode: "category",
   });
 
-  const availableCategoryOptions = useAtMentionCategories(isCopilotPlus);
+  const availableCategoryOptions = useAtMentionCategories();
 
   // Get search results based on current state using unified search
   const searchResults = useAtMentionSearch(
     searchQuery,
     extendedState.mode,
     extendedState.selectedCategory,
-    isCopilotPlus,
     availableCategoryOptions,
-    currentActiveFile
+    currentActiveFile,
   );
 
   // Handle selection
@@ -78,7 +75,7 @@ export function AtMentionTypeahead({
         onClose();
       }
     },
-    [extendedState.mode, searchQuery, onSelect, onClose]
+    [extendedState.mode, searchQuery, onSelect, onClose],
   );
 
   const handleHighlight = useCallback((index: number) => {
@@ -157,7 +154,7 @@ export function AtMentionTypeahead({
         }
       }
     },
-    [selectedIndex, searchResults, handleSelect, onClose, extendedState.mode, searchQuery]
+    [selectedIndex, searchResults, handleSelect, onClose, extendedState.mode, searchQuery],
   );
 
   // Reset state when menu closes

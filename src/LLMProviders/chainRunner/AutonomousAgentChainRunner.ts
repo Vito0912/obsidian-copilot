@@ -1,40 +1,26 @@
-import { AGENT_LOOP_TIMEOUT_MS } from "@/constants";
-import { MessageContent } from "@/imageProcessing/imageProcessor";
-import { logError, logInfo, logWarn } from "@/logger";
-import { UserMemoryManager } from "@/memory/UserMemoryManager";
-import { checkIsPlusUser } from "@/plusUtils";
-import { getSettings } from "@/settings/model";
-import { getSystemPromptWithMemory } from "@/system-prompts/systemPromptBuilder";
-import { initializeBuiltinTools } from "@/tools/builtinTools";
-import { ToolRegistry } from "@/tools/ToolRegistry";
-import { StructuredTool } from "@langchain/core/tools";
-import { Runnable } from "@langchain/core/runnables";
-import { ChatMessage, ResponseMetadata, StreamingResult } from "@/types/message";
-import { err2String, withSuppressedTokenWarnings } from "@/utils";
 import { AIMessage, BaseMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
-import { CopilotPlusChainRunner } from "./CopilotPlusChainRunner";
-import { loadAndAddChatHistory } from "./utils/chatHistoryUtils";
-import { ModelAdapter, ModelAdapterFactory } from "./utils/modelAdapter";
-import { ThinkBlockStreamer } from "./utils/ThinkBlockStreamer";
+import { Runnable } from "@langchain/core/runnables";
+import { StructuredTool } from "@langchain/core/tools";
+import { AGENT_LOOP_TIMEOUT_MS } from "@/constants";
+import { LayerToMessagesConverter } from "@/context/LayerToMessagesConverter";
+import { MessageContent } from "@/imageProcessing/imageProcessor";
 import {
   deduplicateSources,
   executeSequentialToolCall,
   logToolCall,
   logToolResult,
-} from "./utils/toolExecution";
-import {
-  createToolResultMessage,
-  generateToolCallId,
-  buildToolCallsFromChunks,
-  accumulateToolCallChunk,
-  ToolCallChunk,
-} from "./utils/nativeToolCalling";
-
-import { ensureCiCOrderingWithQuestion } from "./utils/cicPromptUtils";
-import { LayerToMessagesConverter } from "@/context/LayerToMessagesConverter";
-import { buildAgentPromptDebugReport } from "./utils/promptDebugService";
-import { recordPromptPayload } from "./utils/promptPayloadRecorder";
-import { PromptDebugReport } from "./utils/toolPromptDebugger";
+} from "@/LLMProviders/chainRunner/utils/toolExecution";
+import { PromptDebugReport } from "@/LLMProviders/chainRunner/utils/toolPromptDebugger";
+import { logError, logInfo, logWarn } from "@/logger";
+import { UserMemoryManager } from "@/memory/UserMemoryManager";
+import { QueryExpander } from "@/search/v3/QueryExpander";
+import { getSettings } from "@/settings/model";
+import { getSystemPromptWithMemory } from "@/system-prompts/systemPromptBuilder";
+import { initializeBuiltinTools } from "@/tools/builtinTools";
+import { ToolRegistry } from "@/tools/ToolRegistry";
+import { ChatMessage, ResponseMetadata, StreamingResult } from "@/types/message";
+import { err2String, withSuppressedTokenWarnings } from "@/utils";
+import { CopilotPlusChainRunner } from "./CopilotPlusChainRunner";
 import {
   AgentReasoningState,
   createInitialReasoningState,
@@ -44,7 +30,20 @@ import {
   summarizeToolCall,
   summarizeToolResult,
 } from "./utils/AgentReasoningState";
+import { loadAndAddChatHistory } from "./utils/chatHistoryUtils";
+import { ensureCiCOrderingWithQuestion } from "./utils/cicPromptUtils";
+import { ModelAdapter, ModelAdapterFactory } from "./utils/modelAdapter";
+import {
+  accumulateToolCallChunk,
+  buildToolCallsFromChunks,
+  createToolResultMessage,
+  generateToolCallId,
+  ToolCallChunk,
+} from "./utils/nativeToolCalling";
+import { buildAgentPromptDebugReport } from "./utils/promptDebugService";
+import { recordPromptPayload } from "./utils/promptPayloadRecorder";
 import { findDuplicateQuery, stripLeakedRoleLines } from "./utils/queryDeduplication";
+import { ThinkBlockStreamer } from "./utils/ThinkBlockStreamer";
 
 const AGENT_LOOP_GUIDANCE = `## Agent Behavior
 - You have a limited number of tool calls. Use them wisely.
@@ -67,7 +66,7 @@ interface AgentLoopDeps {
   boundModel: Runnable; // Model with tools bound via bindTools()
   processLocalSearchResult: (
     toolResult: { result: string; success: boolean },
-    timeExpression?: string
+    timeExpression?: string,
   ) => {
     formattedForLLM: string;
     formattedForDisplay: string;
@@ -75,7 +74,7 @@ interface AgentLoopDeps {
   };
   applyCiCOrderingToLocalSearchResult: (
     localSearchPayload: string,
-    originalPrompt: string
+    originalPrompt: string,
   ) => string;
 }
 
@@ -151,7 +150,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
    */
   private startReasoningTimer(
     updateFn: (message: string) => void,
-    abortController?: AbortController
+    abortController?: AbortController,
   ): void {
     this.reasoningState = {
       status: "reasoning",
@@ -212,7 +211,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
 
       if (this.reasoningState.startTime && this.reasoningState.status === "reasoning") {
         this.reasoningState.elapsedSeconds = Math.floor(
-          (Date.now() - this.reasoningState.startTime) / 1000
+          (Date.now() - this.reasoningState.startTime) / 1000,
         );
         // Always update with reasoning block + any accumulated content
         const reasoningBlock = this.buildReasoningBlockMarkup();
@@ -303,7 +302,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
   public static async generateSystemPrompt(
     availableTools: StructuredTool[],
     _adapter?: ModelAdapter, // Unused, kept for backwards compatibility with tests
-    userMemoryManager?: UserMemoryManager
+    userMemoryManager?: UserMemoryManager,
   ): Promise<string> {
     const basePrompt = await getSystemPromptWithMemory(userMemoryManager);
 
@@ -336,7 +335,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
   public async buildToolPromptDebugReport(userMessage: ChatMessage): Promise<PromptDebugReport> {
     const availableTools = this.getAvailableTools();
     const adapter = ModelAdapterFactory.createAdapter(
-      this.chainManager.chatModelManager.getChatModel()
+      this.chainManager.chatModelManager.getChatModel(),
     );
     // Tool descriptions are now handled natively by bindTools()
     const toolDescriptions = availableTools.map((t) => `${t.name}: ${t.description}`).join("\n");
@@ -360,7 +359,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
    */
   protected applyCiCOrderingToLocalSearchResult(
     localSearchPayload: string,
-    originalPrompt: string
+    originalPrompt: string,
   ): string {
     return ensureCiCOrderingWithQuestion(localSearchPayload, originalPrompt);
   }
@@ -379,42 +378,21 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
       ignoreSystemMessage?: boolean;
       updateLoading?: (loading: boolean) => void;
       updateLoadingMessage?: (message: string) => void;
-    }
+    },
   ): Promise<string> {
     this.llmFormattedMessages = [];
     this.lastDisplayedContent = "";
-
-    const isPlusUser = await checkIsPlusUser({
-      isAutonomousAgent: true,
-    });
 
     const chatModel = this.chainManager.chatModelManager.getChatModel();
     const adapter = ModelAdapterFactory.createAdapter(chatModel);
     // Agent mode should never show thinking tokens in the response
     const thinkStreamer = new ThinkBlockStreamer(updateCurrentAiMessage, true);
-
-    if (!isPlusUser) {
-      await this.handleError(
-        new Error("Invalid license key"),
-        thinkStreamer.processErrorChunk.bind(thinkStreamer)
-      );
-      const errorResponse = thinkStreamer.close().content;
-      return this.handleResponse(
-        errorResponse,
-        userMessage,
-        abortController,
-        addMessage,
-        updateCurrentAiMessage,
-        undefined
-      );
-    }
-
     const modelNameForLog = (chatModel as { modelName?: string } | undefined)?.modelName;
 
     const envelope = userMessage.contextEnvelope;
     if (!envelope) {
       throw new Error(
-        "[Agent] Context envelope is required but not available. Cannot proceed with autonomous agent."
+        "[Agent] Context envelope is required but not available. Cannot proceed with autonomous agent.",
       );
     }
 
@@ -423,7 +401,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
     const context = await this.prepareAgentConversation(
       userMessage,
       chatModel,
-      options.updateLoadingMessage
+      options.updateLoadingMessage,
     );
 
     try {
@@ -469,7 +447,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
         updateCurrentAiMessage,
         uniqueSources.length > 0 ? uniqueSources : undefined,
         this.llmFormattedMessages.join("\n\n"),
-        loopResult.responseMetadata
+        loopResult.responseMetadata,
       );
 
       this.lastDisplayedContent = "";
@@ -493,7 +471,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
           abortController,
           updateCurrentAiMessage,
           addMessage,
-          options
+          options,
         );
       } catch (fallbackError) {
         logError("Fallback to regular Plus mode also failed:", fallbackError);
@@ -508,7 +486,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
 
         await this.handleError(
           new Error(autonomousAgentErrorMsg + fallbackErrorMsg),
-          thinkStreamer.processErrorChunk.bind(thinkStreamer)
+          thinkStreamer.processErrorChunk.bind(thinkStreamer),
         );
 
         const fullAIResponse = thinkStreamer.close().content;
@@ -519,7 +497,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
           addMessage,
           updateCurrentAiMessage,
           undefined,
-          fullAIResponse
+          fullAIResponse,
         );
       }
     }
@@ -537,7 +515,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
   private async prepareAgentConversation(
     userMessage: ChatMessage,
     chatModel: any,
-    _updateLoadingMessage?: (message: string) => void // Unused, kept for potential future use
+    _updateLoadingMessage?: (message: string) => void, // Unused, kept for potential future use
   ): Promise<AgentRunContext> {
     const messages: BaseMessage[] = [];
     const availableTools = this.getAvailableTools();
@@ -547,7 +525,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
     if (typeof chatModel.bindTools !== "function") {
       throw new Error(
         `Model ${modelName} does not support native tool calling (bindTools not available). ` +
-          `Agent mode requires a model with tool calling support.`
+          `Agent mode requires a model with tool calling support.`,
       );
     }
     const boundModel = chatModel.bindTools(availableTools);
@@ -678,7 +656,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
         boundModel,
         messages,
         abortController,
-        updateCurrentAiMessage
+        updateCurrentAiMessage,
       );
 
       responseMetadata = {
@@ -689,7 +667,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
       const trimmedContent = content?.trim();
       logInfo(
         `[Agent] Iteration ${iteration} model output:`,
-        trimmedContent ? trimmedContent.slice(0, 200) : "(empty)"
+        trimmedContent ? trimmedContent.slice(0, 200) : "(empty)",
       );
 
       // Check for native tool calls
@@ -717,7 +695,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
               `Content length: ${content?.length ?? 0}, ` +
               `tool_call_chunks from model: ${rawToolCallChunks.length}, ` +
               `parsed tool_calls: ${toolCalls.length}. ` +
-              `This may indicate tool calls were dropped or the model produced only thinking tokens.`
+              `This may indicate tool calls were dropped or the model produced only thinking tokens.`,
           );
           finalContent =
             "The model did not produce a response. Please try again or switch to a different model.";
@@ -800,8 +778,8 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
                 createToolResultMessage(
                   tc.id || generateToolCallId(),
                   tc.name,
-                  `You already searched for a similar query: "${duplicate}". Synthesize your answer from existing results.`
-                )
+                  `You already searched for a similar query: "${duplicate}". Synthesize your answer from existing results.`,
+                ),
               );
               continue;
             }
@@ -853,7 +831,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
 
           result.result = applyCiCOrderingToLocalSearchResult(
             processed.formattedForLLM,
-            originalPrompt || ""
+            originalPrompt || "",
           );
         }
 
@@ -880,7 +858,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
         const toolMessage = createToolResultMessage(
           tc.id || generateToolCallId(),
           tc.name,
-          result.result
+          result.result,
         );
         messages.push(toolMessage);
       }
@@ -890,7 +868,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
         consecutiveAllSkipped++;
         logInfo(
           `[Agent] All ${toolCalls.length} tool call(s) skipped as duplicates ` +
-            `(${consecutiveAllSkipped} consecutive)`
+            `(${consecutiveAllSkipped} consecutive)`,
         );
 
         if (consecutiveAllSkipped >= 2) {
@@ -902,8 +880,8 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
             new HumanMessage(
               "You have already searched and found relevant results. Do not call any tools. " +
                 "Answer the following question now based ONLY on the search results above:\n\n" +
-                originalPrompt
-            )
+                originalPrompt,
+            ),
           );
 
           // Call raw model (without tools) to guarantee text-only response
@@ -911,7 +889,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
             params.chatModel,
             messages,
             abortController,
-            updateCurrentAiMessage
+            updateCurrentAiMessage,
           );
 
           responseMetadata = {
@@ -1003,7 +981,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
     boundModel: Runnable,
     messages: BaseMessage[],
     abortController: AbortController,
-    _updateCurrentAiMessage: (message: string) => void
+    _updateCurrentAiMessage: (message: string) => void,
   ): Promise<{ content: string; aiMessage: AIMessage; streamingResult: StreamingResult }> {
     const toolCallChunks: Map<number, ToolCallChunk> = new Map();
 
@@ -1011,7 +989,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
     // Agent mode should never show thinking tokens in the response
     const thinkStreamer = new ThinkBlockStreamer(
       () => {}, // No-op update function - we don't display intermediate content
-      true // excludeThinking = true for agent mode
+      true, // excludeThinking = true for agent mode
     );
 
     let rawContent = ""; // Accumulate raw content before think-stripping, for debug logging
@@ -1020,7 +998,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
       const stream = await withSuppressedTokenWarnings(() =>
         boundModel.stream(messages, {
           signal: abortController.signal,
-        })
+        }),
       );
 
       for await (const chunk of stream) {
@@ -1058,7 +1036,7 @@ export class AutonomousAgentChainRunner extends CopilotPlusChainRunner {
       const strippedTrimmed = fullContent.trim();
       if (rawTrimmed && !strippedTrimmed) {
         logInfo(
-          `[Agent] Model produced content that was entirely stripped (likely think blocks): ${rawTrimmed.slice(0, 300)}`
+          `[Agent] Model produced content that was entirely stripped (likely think blocks): ${rawTrimmed.slice(0, 300)}`,
         );
       }
 

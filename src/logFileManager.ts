@@ -1,13 +1,14 @@
-import { err2String } from "@/errorFormat";
 import { TFile } from "obsidian";
-import { ensureFolderExists } from "@/utils";
+import { COPILOT_FOLDER_ROOT } from "@/constants";
+import { err2String } from "@/errorFormat";
 import { getSettings } from "@/settings/model";
+import { ensureFolderExists } from "@/utils";
 
 type LogLevel = "INFO" | "WARN" | "ERROR";
 
 /**
  * Manages a rolling log file that keeps the last N entries and works on desktop and mobile.
- * - Writes to <vault>/copilot/copilot-log.md
+ * - Writes to <vault>/.copilot/copilot-log.md
  * - Maintains an in-memory ring buffer of the last 500 entries
  * - Debounced flush to reduce I/O; single-line entries to preserve accurate line limits
  */
@@ -28,7 +29,7 @@ class LogFileManager {
   }
 
   getLogPath(): string {
-    return "copilot/copilot-log.md"; // under copilot/
+    return `${COPILOT_FOLDER_ROOT}/copilot-log.md`;
   }
 
   /** Ensure the log manager is initialized. Always starts with an empty buffer. */
@@ -153,7 +154,7 @@ class LogFileManager {
   }
 
   /**
-   * Sanitize settings by removing only API keys and license keys.
+   * Sanitize settings by removing API keys and other sensitive values.
    * Recursively handles nested objects and arrays (e.g., CustomModel.apiKey in activeModels).
    */
   private sanitizeSettingsForLog(): Record<string, unknown> {
@@ -162,7 +163,7 @@ class LogFileManager {
   }
 
   /**
-   * Recursively clone an object/array while removing API keys and license keys.
+   * Recursively clone an object/array while removing API keys and sensitive values.
    */
   private removeKeysRecursive(value: unknown): unknown {
     if (value === null || value === undefined) {
@@ -180,12 +181,10 @@ class LogFileManager {
       const obj = value as Record<string, unknown>;
 
       for (const [key, val] of Object.entries(obj)) {
-        // Skip API keys, license keys, and infrastructure identifiers
+        // Skip API keys and infrastructure identifiers
         if (
           /apiKey$/i.test(key) ||
-          /licenseKey$/i.test(key) ||
           /_api_key$/i.test(key) ||
-          /_license_key$/i.test(key) ||
           /orgId$/i.test(key) ||
           /instanceName$/i.test(key) ||
           /deploymentName$/i.test(key) ||

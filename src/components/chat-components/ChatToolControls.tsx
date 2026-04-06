@@ -1,17 +1,16 @@
+import { Brain, Check, Database, Globe, Pen, Sparkles, Wrench } from "lucide-react";
 import React from "react";
-import { Database, Globe, Pen, Sparkles, Brain, Wrench, Check } from "lucide-react";
+import { ChainType } from "@/chainFactory";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChainType } from "@/chainFactory";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { updateSetting } from "@/settings/model";
-import { isPlusChain } from "@/utils";
 
 interface ChatToolControlsProps {
   // Tool toggle states
@@ -47,8 +46,7 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
   onComposerToggleOff,
   currentChain,
 }) => {
-  const isCopilotPlus = isPlusChain(currentChain);
-  const showAutonomousAgent = isCopilotPlus && currentChain !== ChainType.PROJECT_CHAIN;
+  const showAutonomousAgent = currentChain !== ChainType.PROJECT_CHAIN;
 
   const handleAutonomousAgentToggle = () => {
     const newValue = !autonomousAgentToggle;
@@ -83,16 +81,11 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
     }
   };
 
-  // If not Copilot Plus, don't show any tools
-  if (!isCopilotPlus) {
-    return null;
-  }
-
   return (
     <TooltipProvider delayDuration={0}>
       {/* Desktop view - show all icons when container is wide enough */}
       <div className="tw-hidden tw-items-center tw-gap-1.5 @[420px]/chat-input:tw-flex">
-        {/* Autonomous Agent button - only show in Copilot Plus mode and NOT in Projects mode */}
+        {/* Autonomous Agent button - hidden in Projects mode */}
         {showAutonomousAgent && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -102,7 +95,7 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
                 onClick={handleAutonomousAgentToggle}
                 className={cn(
                   "tw-text-muted hover:tw-text-accent",
-                  autonomousAgentToggle && "tw-text-accent tw-bg-accent/10"
+                  autonomousAgentToggle && "tw-text-accent tw-bg-accent/10",
                 )}
               >
                 <Brain className="tw-size-4" />
@@ -125,7 +118,7 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
                   onClick={handleVaultToggle}
                   className={cn(
                     "tw-text-muted hover:tw-text-accent",
-                    vaultToggle && "tw-text-accent tw-bg-accent/10"
+                    vaultToggle && "tw-text-accent tw-bg-accent/10",
                   )}
                 >
                   <Database className="tw-size-4" />
@@ -141,7 +134,7 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
                   onClick={handleWebToggle}
                   className={cn(
                     "tw-text-muted hover:tw-text-accent",
-                    webToggle && "tw-text-accent tw-bg-accent/10"
+                    webToggle && "tw-text-accent tw-bg-accent/10",
                   )}
                 >
                   <Globe className="tw-size-4" />
@@ -157,7 +150,7 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
                   onClick={handleComposerToggle}
                   className={cn(
                     "tw-text-muted hover:tw-text-accent",
-                    composerToggle && "tw-text-accent tw-bg-accent/10"
+                    composerToggle && "tw-text-accent tw-bg-accent/10",
                   )}
                 >
                   <span className="tw-flex tw-items-center tw-gap-0.5">
@@ -183,7 +176,7 @@ const ChatToolControls: React.FC<ChatToolControlsProps> = ({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="tw-w-56">
-            {/* Autonomous Agent option - only show in Copilot Plus mode and NOT in Projects mode */}
+            {/* Autonomous Agent option - hidden in Projects mode */}
             {showAutonomousAgent && (
               <DropdownMenuItem
                 onClick={handleAutonomousAgentToggle}

@@ -1,14 +1,14 @@
 // DEPRECATED: Legacy hybrid retriever backed by Orama. Replaced by v3 TieredLexicalRetriever + MemoryIndexManager.
-import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
+
+import { Document } from "@langchain/core/documents";
+import { BaseRetriever } from "@langchain/core/retrievers";
+import { search } from "@orama/orama";
+import { TFile } from "obsidian";
 import EmbeddingManager from "@/LLMProviders/embeddingManager";
 import { logInfo } from "@/logger";
 import VectorStoreManager from "@/search/vectorStoreManager";
 import { getSettings } from "@/settings/model";
 import { extractNoteFiles, withSuppressedTokenWarnings } from "@/utils";
-import { Document } from "@langchain/core/documents";
-import { BaseRetriever } from "@langchain/core/retrievers";
-import { search } from "@orama/orama";
-import { TFile } from "obsidian";
 
 export class HybridRetriever extends BaseRetriever {
   public lc_namespace = ["hybrid_retriever"];
@@ -22,7 +22,7 @@ export class HybridRetriever extends BaseRetriever {
       textWeight?: number;
       returnAll?: boolean;
       useRerankerThreshold?: number; // reranking API is only called with this set
-    }
+    },
   ) {
     super();
   }
@@ -43,7 +43,7 @@ export class HybridRetriever extends BaseRetriever {
       const oramaChunks = await this.getOramaChunks(
         query,
         enhancedSalientTerms,
-        this.options.textWeight
+        this.options.textWeight,
       );
 
       const combinedChunks = this.filterAndFormatChunks(oramaChunks, explicitChunks);
@@ -63,31 +63,7 @@ export class HybridRetriever extends BaseRetriever {
         const isValidScore = typeof score === "number" && !isNaN(score);
         return isValidScore ? Math.max(max, score) : max;
       }, 0);
-
-      const allScoresAreNaN = combinedChunks.every(
-        (chunk) => typeof chunk.metadata.score !== "number" || isNaN(chunk.metadata.score)
-      );
-
-      const shouldRerank =
-        this.options.useRerankerThreshold &&
-        (maxOramaScore < this.options.useRerankerThreshold || allScoresAreNaN);
-      // Apply reranking if max score is below the threshold or all scores are NaN
-      if (shouldRerank) {
-        const rerankResponse = await BrevilabsClient.getInstance().rerank(
-          query,
-          // Limit the context length to 3000 characters to avoid overflowing the reranker
-          combinedChunks.map((doc) => doc.pageContent.slice(0, 3000))
-        );
-
-        // Map chunks based on reranked scores and include rerank_score in metadata
-        finalChunks = rerankResponse.response.data.map((item) => ({
-          ...combinedChunks[item.index],
-          metadata: {
-            ...combinedChunks[item.index].metadata,
-            rerank_score: item.relevance_score,
-          },
-        }));
-      }
+      finalChunks = combinedChunks;
 
       if (getSettings().debug) {
         console.log("*** HYBRID RETRIEVER DEBUG INFO: ***");
@@ -95,11 +71,7 @@ export class HybridRetriever extends BaseRetriever {
         console.log("Orama Chunks: ", oramaChunks);
         console.log("Combined Chunks: ", combinedChunks);
         console.log("Max Orama Score: ", maxOramaScore);
-        if (shouldRerank) {
-          console.log("Reranked Chunks: ", finalChunks);
-        } else {
-          console.log("No reranking applied.");
-        }
+        console.log("No reranking applied.");
       }
 
       return finalChunks;
@@ -133,7 +105,7 @@ export class HybridRetriever extends BaseRetriever {
               // Expose chunkId explicitly for cross-engine deduplication
               chunkId: doc.metadata?.chunkId,
             },
-          })
+          }),
       );
       explicitChunks.push(...matchingChunks);
     }
@@ -145,7 +117,7 @@ export class HybridRetriever extends BaseRetriever {
   public async getOramaChunks(
     query: string,
     salientTerms: string[],
-    textWeight?: number
+    textWeight?: number,
   ): Promise<Document[]> {
     let queryVector: number[];
     try {
@@ -155,7 +127,7 @@ export class HybridRetriever extends BaseRetriever {
         "Error in convertQueryToVector, please ensure your embedding model is working and has an adequate context length:",
         error,
         "\nQuery:",
-        query
+        query,
       );
       throw error;
     }
@@ -262,13 +234,13 @@ export class HybridRetriever extends BaseRetriever {
               // Expose chunkId explicitly for cross-engine deduplication
               chunkId: hit.document.metadata?.chunkId,
             },
-          })
+          }),
       );
 
       // Combine and deduplicate results
       const combinedResults = [...dailyNoteResultsWithContext, ...timeIntervalDocuments];
       const uniqueResults = Array.from(new Set(combinedResults.map((doc) => doc.metadata.id))).map(
-        (id) => combinedResults.find((doc) => doc.metadata.id === id)
+        (id) => combinedResults.find((doc) => doc.metadata.id === id),
       );
 
       return uniqueResults.filter((doc): doc is Document => doc !== undefined);

@@ -5,23 +5,17 @@ The Ultimate AI Assistant for Your Second Brain
 </h2>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/logancyang/obsidian-copilot?style=for-the-badge&sort=semver" alt="GitHub release (latest SemVer)">
-  <img src="https://img.shields.io/badge/dynamic/json?logo=obsidian&color=%23483699&label=downloads&query=%24%5B%22copilot%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&style=for-the-badge" alt="Obsidian Downloads">
+  <img src="https://img.shields.io/github/v/release/can1357/obsidian-agent?style=for-the-badge&sort=semver" alt="GitHub release (latest SemVer)">
 </p>
 
 <p align="center">
-  <a href="https://www.obsidiancopilot.com/en/docs">Documentation</a> |
-  <a href="https://www.youtube.com/@loganhallucinates">Youtube</a> |
-  <a href="https://github.com/logancyang/obsidian-copilot/issues/new?template=bug_report.md">Report Bug</a> |
-  <a href="https://github.com/logancyang/obsidian-copilot/issues/new?template=feature_request.md">Request Feature</a>
+  <a href="https://github.com/can1357/obsidian-agent">GitHub</a> |
+  <a href="https://github.com/can1357/obsidian-agent/issues/new?template=bug_report.md">Report Bug</a> |
+  <a href="https://github.com/can1357/obsidian-agent/issues/new?template=feature_request.md">Request Feature</a>
 </p>
 
-<p align="center">
-  <a href="https://example.com](https://obsidian.md/blog/2024-goty-winners/">
-    <img src="./images/reward-banner.svg" alt="Reward Banner" width="400"/>
-  </a>
-</p>
-
+> **Fork notice:** This is an unofficial fork of [Copilot for Obsidian](https://github.com/logancyang/obsidian-copilot) by [Logan Yang](https://github.com/logancyang), maintained by [can1357](https://github.com/can1357). It removes the Copilot Plus cloud service layer and tiered feature gates, keeping everything local and open. The original plugin remains the upstream reference for core functionality.
+>
 ## The What
 
 _Copilot for Obsidian_ is your in‑vault AI assistant with chat-based vault search, web and YouTube support, powerful context processing, and ever-expanding agentic capabilities within Obsidian's highly customizable workspace - all while keeping your data under **your** control.
@@ -57,8 +51,6 @@ This is the future we believe in. If you share this vision, please support this 
   - [Install Obsidian Copilot](#install-obsidian-copilot)
   - [Set API Keys](#set-api-keys)
 - [Usage](#usage)
-  - [Free User](#free-user)
-  - [Copilot Plus/Believer](#copilot-plusbeliever)
 - [Need Help?](#need-help)
 - [FAQ](#faq)
 
@@ -70,7 +62,7 @@ After months of hard work, we have revamped the codebase and adopted a new parad
 - FOR FREE USERS: Image support and chat context menu are available to all users starting from v3.0.0!
 - FOR PLUS USERS: **Autonomous agent** is available with vault search, web search, youtube, composer and soon a lot other tools! **Long-term memory** is also a tool the agent can use by itself starting from 3.1.0!
 
-Read the [Changelog](https://github.com/logancyang/obsidian-copilot/releases/tag/3.0.0).
+Read the [Changelog](https://github.com/can1357/obsidian-agent/releases/tag/3.0.0).
 
 ## Why People Love It ❤️
 
@@ -82,22 +74,15 @@ Read the [Changelog](https://github.com/logancyang/obsidian-copilot/releases/tag
 
 ### Install Obsidian Copilot
 
-1. Open **Obsidian → Settings → Community plugins**.
-2. Turn off **Safe mode** (if enabled).
-3. Click **Browse**, search for **“Copilot for Obsidian”**.
-4. Click **Install**, then **Enable**.
+1. Download the latest release from this repository's **Releases** page.
+2. Extract the files into your vault's `.obsidian/plugins/copilot/` directory.
+3. Restart Obsidian.
+4. Go to **Settings → Community plugins**, find **Copilot**, and click **Enable**.
 
 ### Set API Keys
 
-**Free User**
-
 1. Go to **Obsidian → Settings → Copilot → Basic** and click **Set Keys**.
 2. Choose your AI provider(s) (e.g., **OpenRouter, Gemini, OpenAI, Anthropic, Cohere**) and paste your API key(s). **OpenRouter is recommended.**
-
-**Copilot Plus/Believer**
-
-1. Copy your license key at your [dashboard](https://www.obsidiancopilot.com/en/dashboard). _Don’t forget to join our wonderful Discord community!_
-2. Go to **Obsidian → Settings → Copilot → Basic** and paste the key into in the **Copilot Plus** card.
 
 ## Usage
 
@@ -114,12 +99,7 @@ Read the [Changelog](https://github.com/logancyang/obsidian-copilot/releases/tag
   - [Set API Keys](#set-api-keys)
 - [Usage](#usage)
   - [Table of Contents](#table-of-contents-1)
-  - [Free User](#free-user)
-    - [**Chat Mode: reference notes and discuss ideas with Copilot**](#chat-mode-reference-notes-and-discuss-ideas-with-copilot)
-    - [**Vault QA Mode: chat with your entire vault**](#vault-qa-mode-chat-with-your-entire-vault)
-    - [Copilot's Command Palette](#copilots-command-palette)
-    - [**Relevant Notes: notes suggestions based on semantic similarity and links**](#relevant-notes-notes-suggestions-based-on-semantic-similarity-and-links)
-  - [Copilot Plus/Believer](#copilot-plusbeliever)
+  - [Features](#features)
     - [**Get Precision Insights From a Specific Time Window**](#get-precision-insights-from-a-specific-time-window)
     - [**Agent Mode: Autonomous Tool Calling**](#agent-mode-autonomous-tool-calling)
     - [**Understand Images in Your Notes**](#understand-images-in-your-notes)
@@ -127,10 +107,9 @@ Read the [Changelog](https://github.com/logancyang/obsidian-copilot/releases/tag
 - [**Need Help?**](#need-help)
 - [**FAQ**](#faq)
 - [**🙏 Thank You**](#-thank-you)
-- [**Copilot Plus Disclosure**](#copilot-plus-disclosure)
 - [**Authors**](#authors)
 
-### Free User
+### Features
 
 #### **Chat Mode: reference notes and discuss ideas with Copilot**
 
@@ -213,10 +192,6 @@ Use it to quickly reference past research, ideas, or decisions—no need to sear
     <img src="./images/Relevant-Notes.png" alt="Relevant Notes" width="700">
 </p>
 
-### Copilot Plus/Believer
-
-Copilot Plus brings powerful AI agentic capabilities, context-aware actions and seamless tool integration—built to elevate your knowledge work in Obsidian.
-
 #### **Get Precision Insights From a Specific Time Window**
 
 In agent mode, ask copilot:
@@ -265,22 +240,21 @@ In agent mode, ask Copilot
 
 ## **Need Help?**
 
-- Check the [documentation](https://www.obsidiancopilot.com/en/docs) for setup guides, how-tos, and advanced features.
-- Watch [Youtube](https://www.youtube.com/@loganhallucinates) for walkthroughs.
+- Check the [GitHub repository](https://github.com/can1357/obsidian-agent) for documentation and setup guides.
 - If you're experiencing a bug or have a feature idea, please follow the steps below to help us help you faster:
   - 🐛 Bug Report Checklist
-    - ☑️Use the [bug report template](https://github.com/logancyang/obsidian-copilot/issues/new?template=bug_report.md) when reporting an issue
+    - ☑️Use the [bug report template](https://github.com/can1357/obsidian-agent/issues/new?template=bug_report.md) when reporting an issue
     - ☑️Enable Debug Mode in Copilot Settings → Advanced for more detailed logs
     - ☑️Open the dev console to collect error messages:
       - Mac: Cmd + Option + I
       - Windows: Ctrl + Shift + I
     - ☑️Turn off all other plugins, keeping only Copilot enabled
     - ☑️Attach relevant console logs to your report
-    - ☑️Submit your bug report [here](https://github.com/logancyang/obsidian-copilot/issues/new?template=bug_report.md)
+    - ☑️Submit your bug report [here](https://github.com/can1357/obsidian-agent/issues/new?template=bug_report.md)
   - 💡 Feature Request Checklist
-    - ☑️Use the [feature request template](https://github.com/logancyang/obsidian-copilot/issues/new?template=feature_request.md) for requesting a new feature
+    - ☑️Use the [feature request template](https://github.com/can1357/obsidian-agent/issues/new?template=feature_request.md) for requesting a new feature
     - ☑️Clearly describe the feature, why it matters, and how it would help
-    - ☑️Submit your feature request [here](https://github.com/logancyang/obsidian-copilot/issues/new?template=feature_request.md)
+    - ☑️Submit your feature request [here](https://github.com/can1357/obsidian-agent/issues/new?template=feature_request.md)
 
 ## **FAQ**
 
@@ -328,33 +302,8 @@ Please refer to your model provider’s documentation for the context window siz
 
 </details>
 
-## **🙏 Thank You**
+## **Privacy**
 
-If you share the vision of building the most powerful AI agent for our second brain, consider [sponsoring this project](https://github.com/sponsors/logancyang) or buying me a coffee. Help spread the word by sharing Copilot for Obsidian on Twitter/X, Reddit, or your favorite platform!
+Your messages and notes are sent only to your configured LLM provider (OpenAI, Anthropic, Google, etc.).
 
-<p align="center">
-  <img src="https://camo.githubusercontent.com/7b8f7343bfc6e3c65c7901846637b603fd812f1a5f768d8b0572558bde859eb9/68747470733a2f2f63646e2e6275796d6561636f666665652e636f6d2f627574746f6e732f76322f64656661756c742d79656c6c6f772e706e67" alt="BuyMeACoffee" width="200">
-</p>
-
-**Acknowledgments**
-
-Special thanks to our top sponsors: @mikelaaron, @pedramamini, @Arlorean, @dashinja, @azagore, @MTGMAD, @gpythomas, @emaynard, @scmarinelli, @borthwick, @adamhill, @gluecode, @rusi, @timgrote, @JiaruiYu-Consilium, @ddocta, @AMOz1, @chchwy, @pborenstein, @GitTom, @kazukgw, @mjluser1, @joesfer, @rwaal, @turnoutnow-harpreet, @dreznicek, @xrise-informatik, @jeremygentles, @ZhengRui, @bfoujols, @jsmith0475, @pagiaddlemon, @sebbyyyywebbyyy, @royschwartz2, @vikram11, @amiable-dev, @khalidhalim, @DrJsPBs, @chishaku, @Andrea18500, @shayonpal, @rhm2k, @snorcup, @JohnBub, @obstinatelark, @jonashaefele, @vishnu2kmohan
-
-## **Copilot Plus Disclosure**
-
-Copilot Plus is a premium product of Brevilabs LLC and it is not affiliated with Obsidian. It offers a powerful agentic AI integration into Obsidian. Please check out our website [obsidiancopilot.com](https://obsidiancopilot.com/) for more details!
-
-- An account and payment are required for full access.
-- Copilot Plus requires network use to facilitate the AI agent.
-- **Privacy & Data Handling**:
-  - **Free tier**: Your messages and notes are sent only to your configured LLM provider (OpenAI, Anthropic, Google, etc.). Nothing goes to Brevilabs servers.
-  - **Plus tier**: Messages go to your configured LLM provider. File conversions (PDF, DOCX, EPUB, images, etc.) are processed by Brevilabs servers only when you explicitly trigger these features via `@` commands.
-  - **Processing vs. Retention**: We process your data to deliver the feature you requested, then discard it. No message content, file uploads, or documents are retained on our servers after processing.
-  - **User ID**: A randomly generated UUID is sent with Plus API requests for service delivery (license abuse prevention, rate limiting) but is not used for user tracking, profiling, or analytics.
-- Please see the privacy policy on the website for more details.
-- The frontend code of Copilot plugin is fully open-source. However, the backend code facilitating the AI agents is close-sourced and proprietary.
-- We offer a full refund if you are not satisfied with the product within 14 days of your purchase, no questions asked.
-
-## **Authors**
-
-Brevilabs Team | Email: logan@brevilabs.com | X/Twitter: [@logancyang](https://twitter.com/logancyang)
+The frontend code of Copilot plugin is fully open-source.

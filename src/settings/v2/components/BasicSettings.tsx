@@ -1,26 +1,24 @@
+import { Key, Loader2 } from "lucide-react";
+import { Notice } from "obsidian";
+import React, { useState } from "react";
 import { ChainType } from "@/chainFactory";
 import { Button } from "@/components/ui/button";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { Input } from "@/components/ui/input";
 import { getModelDisplayWithIcons } from "@/components/ui/model-display";
 import { SettingItem } from "@/components/ui/setting-item";
-import { DEFAULT_OPEN_AREA, PLUS_UTM_MEDIUMS, SEND_SHORTCUT } from "@/constants";
+import { DEFAULT_OPEN_AREA, SEND_SHORTCUT } from "@/constants";
 import { useTab } from "@/contexts/TabContext";
 import { cn } from "@/lib/utils";
-import { createPlusPageUrl } from "@/plusUtils";
 import { getModelKeyFromModel, updateSetting, useSettingsValue } from "@/settings/model";
-import { PlusSettings } from "@/settings/v2/components/PlusSettings";
 import { checkModelApiKey, formatDateTime } from "@/utils";
 import { isSortStrategy } from "@/utils/recentUsageManager";
-import { Key, Loader2 } from "lucide-react";
-import { Notice } from "obsidian";
-import React, { useState } from "react";
 import { ApiKeyDialog } from "./ApiKeyDialog";
 
 const ChainType2Label: Record<ChainType, string> = {
   [ChainType.LLM_CHAIN]: "Chat",
   [ChainType.VAULT_QA_CHAIN]: "Vault QA (Basic)",
-  [ChainType.COPILOT_PLUS_CHAIN]: "Copilot Plus",
+  [ChainType.COPILOT_PLUS_CHAIN]: "Agent",
   [ChainType.PROJECT_CHAIN]: "Projects (alpha)",
 };
 
@@ -29,7 +27,7 @@ export const BasicSettings: React.FC = () => {
   const { setSelectedTab } = useTab();
   const [isChecking, setIsChecking] = useState(false);
   const [conversationNoteName, setConversationNoteName] = useState(
-    settings.defaultConversationNoteName || "{$date}_{$time}__{$topic}"
+    settings.defaultConversationNoteName || "{$date}_{$time}__{$topic}",
   );
 
   const applyCustomNoteFormat = () => {
@@ -80,7 +78,7 @@ export const BasicSettings: React.FC = () => {
   };
 
   const defaultModelActivated = !!settings.activeModels.find(
-    (m) => m.enabled && getModelKeyFromModel(m) === settings.defaultModelKey
+    (m) => m.enabled && getModelKeyFromModel(m) === settings.defaultModelKey,
   );
   const enableActivatedModels = settings.activeModels
     .filter((m) => m.enabled)
@@ -91,8 +89,6 @@ export const BasicSettings: React.FC = () => {
 
   return (
     <div className="tw-space-y-4">
-      <PlusSettings />
-
       {/* General Section */}
       <section>
         <div className="tw-mb-3 tw-text-xl tw-font-bold">General</div>
@@ -159,7 +155,7 @@ export const BasicSettings: React.FC = () => {
             value={defaultModelActivated ? settings.defaultModelKey : "Select Model"}
             onChange={(value) => {
               const selectedModel = settings.activeModels.find(
-                (m) => m.enabled && getModelKeyFromModel(m) === value
+                (m) => m.enabled && getModelKeyFromModel(m) === value,
               );
               if (!selectedModel) return;
 
@@ -181,41 +177,7 @@ export const BasicSettings: React.FC = () => {
           <SettingItem
             type="select"
             title="Default Mode"
-            description={
-              <div className="tw-flex tw-items-center tw-gap-1.5">
-                <span className="tw-leading-none">Select the default chat mode</span>
-                <HelpTooltip
-                  content={
-                    <div className="tw-flex tw-max-w-96 tw-flex-col tw-gap-2">
-                      <ul className="tw-pl-4 tw-text-sm tw-text-muted">
-                        <li>
-                          <strong>Chat:</strong> Regular chat mode for general conversations and
-                          tasks. <i>Free to use with your own API key.</i>
-                        </li>
-                        <li>
-                          <strong>Vault QA (Basic):</strong> Ask questions about your vault content
-                          with semantic search. <i>Free to use with your own API key.</i>
-                        </li>
-                        <li>
-                          <strong>Copilot Plus:</strong> Covers all features of the 2 free modes,
-                          plus advanced paid features including chat context menu, advanced search,
-                          AI agents, and more. Check out{" "}
-                          <a
-                            href={createPlusPageUrl(PLUS_UTM_MEDIUMS.MODE_SELECT_TOOLTIP)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="tw-text-accent hover:tw-text-accent-hover"
-                          >
-                            obsidiancopilot.com
-                          </a>{" "}
-                          for more details.
-                        </li>
-                      </ul>
-                    </div>
-                  }
-                />
-              </div>
-            }
+            description="Select the default chat mode"
             value={settings.defaultChainType}
             onChange={(value) => updateSetting("defaultChainType", value as ChainType)}
             options={Object.entries(ChainType2Label).map(([key, value]) => ({
@@ -398,7 +360,7 @@ export const BasicSettings: React.FC = () => {
                 type="text"
                 className={cn(
                   "tw-min-w-[80px] tw-grow tw-transition-all tw-duration-200",
-                  isChecking ? "tw-w-[80px]" : "tw-w-[120px]"
+                  isChecking ? "tw-w-[80px]" : "tw-w-[120px]",
                 )}
                 placeholder="{$date}_{$time}__{$topic}"
                 value={conversationNoteName}

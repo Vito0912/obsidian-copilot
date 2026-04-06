@@ -1,27 +1,25 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { TFile, App } from "obsidian";
-import { TypeaheadMenuPortal } from "../TypeaheadMenuPortal";
-import { useTypeaheadPlugin } from "../hooks/useTypeaheadPlugin";
-import { $replaceTriggeredTextWithPill, PillData } from "../utils/lexicalTextUtils";
+import { App, TFile } from "obsidian";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  useAtMentionCategories,
   AtMentionCategory,
   AtMentionOption,
   CategoryOption,
+  useAtMentionCategories,
 } from "../hooks/useAtMentionCategories";
 import { useAtMentionSearch } from "../hooks/useAtMentionSearch";
+import { useTypeaheadPlugin } from "../hooks/useTypeaheadPlugin";
+import { TypeaheadMenuPortal } from "../TypeaheadMenuPortal";
+import { $replaceTriggeredTextWithPill, PillData } from "../utils/lexicalTextUtils";
 
 // Get app instance
 declare const app: App;
 
 interface AtMentionCommandPluginProps {
-  isCopilotPlus?: boolean;
   currentActiveFile?: TFile | null;
 }
 
 export function AtMentionCommandPlugin({
-  isCopilotPlus = false,
   currentActiveFile = null,
 }: AtMentionCommandPluginProps): JSX.Element {
   const [editor] = useLexicalComposerContext();
@@ -36,7 +34,7 @@ export function AtMentionCommandPlugin({
   const [currentPreviewContent, setCurrentPreviewContent] = useState<string>("");
 
   // Use the shared at-mention categories hook
-  const availableCategoryOptions = useAtMentionCategories(isCopilotPlus);
+  const availableCategoryOptions = useAtMentionCategories();
 
   // Load note content for preview using shared utilities
   const loadNoteContentForPreview = useCallback(async (file: TFile) => {
@@ -68,9 +66,8 @@ export function AtMentionCommandPlugin({
     currentQuery,
     extendedState.mode,
     extendedState.selectedCategory,
-    isCopilotPlus,
     availableCategoryOptions,
-    currentActiveFile
+    currentActiveFile,
   );
 
   // Type guard functions
@@ -78,14 +75,14 @@ export function AtMentionCommandPlugin({
     (option: CategoryOption | AtMentionOption): option is AtMentionOption => {
       return "data" in option;
     },
-    []
+    [],
   );
 
   const isCategoryOption = useCallback(
     (option: CategoryOption | AtMentionOption): option is CategoryOption => {
       return "icon" in option && !("data" in option);
     },
-    []
+    [],
   );
 
   // Selection handler
@@ -123,7 +120,7 @@ export function AtMentionCommandPlugin({
         }
       }
     },
-    [extendedState.mode, currentQuery, isCategoryOption, isAtMentionOption, editor]
+    [extendedState.mode, currentQuery, isCategoryOption, isAtMentionOption, editor],
   );
 
   const onStateChangeCallback = useCallback((newState: any) => {

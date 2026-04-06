@@ -1,12 +1,12 @@
-import { TFile } from "obsidian";
-import { APPLY_VIEW_TYPE } from "@/components/composer/ApplyView";
 import { diffTrimmedLines } from "diff";
-import { ApplyViewResult } from "@/types";
+import { TFile } from "obsidian";
 import { z } from "zod";
-import { createLangChainTool } from "./createLangChainTool";
-import { ensureFolderExists, sanitizeFilePath } from "@/utils";
-import { getSettings } from "@/settings/model";
+import { APPLY_VIEW_TYPE } from "@/components/composer/ApplyView";
 import { logWarn } from "@/logger";
+import { getSettings } from "@/settings/model";
+import { ApplyViewResult } from "@/types";
+import { ensureFolderExists, sanitizeFilePath } from "@/utils";
+import { createLangChainTool } from "./createLangChainTool";
 
 async function getFile(file_path: string): Promise<TFile> {
   let file = app.vault.getAbstractFileByPath(file_path);
@@ -50,7 +50,7 @@ async function getFile(file_path: string): Promise<TFile> {
 async function show_preview(
   file_path: string,
   content: string,
-  simple = false
+  simple = false,
 ): Promise<ApplyViewResult> {
   const file = await getFile(file_path);
   const activeFile = app.workspace.getActiveFile();
@@ -88,22 +88,23 @@ async function show_preview(
 
 // Define Zod schema for writeFile
 const writeFileSchema = z.object({
-  path: z.string().describe(`(Required) The path to the file to write to. 
+  path: z.string().describe(`(Required) The path to the file to write to.
           The path must end with explicit file extension, such as .md or .canvas .
           Prefer to create new files in existing folders or root folder unless the user's request specifies otherwise.
           The path must be relative to the root of the vault.`),
-  content: z.union([z.string(), z.object({}).passthrough()])
+  content: z
+    .union([z.string(), z.object({}).passthrough()])
     .describe(`(Required) The content to write to the file. Can be either a string or an object.
-          ALWAYS provide the COMPLETE intended content of the file, without any truncation or omissions. 
+          ALWAYS provide the COMPLETE intended content of the file, without any truncation or omissions.
           You MUST include ALL parts of the file, even if they haven't been modified.
 
           # For string content
           * Use when writing text files like .md, .txt, etc.
-          
-          # For object content  
+
+          # For object content
           * Use when writing structured data files like .json, .canvas, etc.
           * The object will be automatically converted to JSON string format
-          
+
           # Canvas JSON Format (JSON Canvas spec 1.0)
           Required node fields: id, type, x, y, width, height
           Node types: "text" (needs text), "file" (needs file), "link" (needs url), "group" (optional label)
@@ -111,7 +112,7 @@ const writeFileSchema = z.object({
           Required edge fields: id, fromNode, toNode
           Optional edge fields: fromSide/toSide ("top"/"right"/"bottom"/"left"), fromEnd/toEnd ("none"/"arrow"), color, label
           All IDs must be unique. Edge nodes must reference existing node IDs.
-          
+
           Example:
           {
             "nodes": [
@@ -135,7 +136,7 @@ const writeFileSchema = z.object({
     .optional()
     .default(true)
     .describe(
-      `(Optional) Hint for confirmation preference. Note: preview is always shown unless the user has enabled auto-accept in settings.`
+      `(Optional) Hint for confirmation preference. Note: preview is always shown unless the user has enabled auto-accept in settings.`,
     ),
 });
 
@@ -156,7 +157,7 @@ const writeFileTool = createLangChainTool({
     const sanitizedPath = sanitizeFilePath(path);
     if (sanitizedPath !== path) {
       logWarn(
-        `Filename too long, truncated for filesystem compatibility: "${path}" → "${sanitizedPath}"`
+        `Filename too long, truncated for filesystem compatibility: "${path}" → "${sanitizedPath}"`,
       );
       path = sanitizedPath;
     }
@@ -199,17 +200,17 @@ const editFileSchema = z.object({
   path: z
     .string()
     .describe(
-      `(Required) The path of the file to modify (relative to the root of the vault and include the file extension).`
+      `(Required) The path of the file to modify (relative to the root of the vault and include the file extension).`,
     ),
   oldText: z.string().describe(
     `(Required) The exact text to find and replace. Must match the file content exactly, including whitespace and indentation.
 Fuzzy matching handles minor differences like trailing spaces or smart quotes, but the overall structure must be correct.
-To make the match unique, include enough surrounding context lines (not just the changed line).`
+To make the match unique, include enough surrounding context lines (not just the changed line).`,
   ),
   newText: z
     .string()
     .describe(
-      `(Required) The new text to replace the old text with. Can be empty string to delete the old text.`
+      `(Required) The new text to replace the old text with. Can be empty string to delete the old text.`,
     ),
 });
 
@@ -300,7 +301,7 @@ interface TextSearchResult {
 function findTextForReplacement(
   normalizedContent: string,
   normalizedOldText: string,
-  normalizedNewText: string
+  normalizedNewText: string,
 ): TextSearchResult {
   // Stage 1: exact match
   const exactCount = countOccurrences(normalizedContent, normalizedOldText);
@@ -393,7 +394,7 @@ function findTextForReplacement(
 function mapFuzzyIndexToNormal(
   normalLines: string[],
   fuzzyLines: string[],
-  fuzzyIndex: number
+  fuzzyIndex: number,
 ): number {
   let remaining = fuzzyIndex;
   let normalPos = 0;
@@ -447,7 +448,7 @@ export type ApplyEditResult =
 export function applyEditToContent(
   content: string,
   oldText: string,
-  newText: string
+  newText: string,
 ): ApplyEditResult {
   const { content: contentNoBOM, hasBOM } = stripBOM(content);
 
@@ -462,7 +463,7 @@ export function applyEditToContent(
   const searchResult = findTextForReplacement(
     normalizedContent,
     normalizedOldText,
-    normalizedNewText
+    normalizedNewText,
   );
 
   if (!searchResult.found) {
@@ -483,7 +484,7 @@ export function applyEditToContent(
     matchEnd = mapFuzzyIndexToNormal(
       normalLines,
       fuzzyLines,
-      fuzzyMatchIndex + searchResult.workingSearch.length
+      fuzzyMatchIndex + searchResult.workingSearch.length,
     );
     // Guard 1: degenerate span — both boundaries landed inside the same
     // NFKC-expanded code point (zero-width replacement).
@@ -585,4 +586,4 @@ const editFileTool = createLangChainTool({
   },
 });
 
-export { writeFileTool, editFileTool, normalizeLineEndings, normalizeForFuzzyMatch };
+export { editFileTool, normalizeForFuzzyMatch, normalizeLineEndings, writeFileTool };

@@ -1,6 +1,4 @@
 import { TFile } from "obsidian";
-import { getBacklinkedNotes, getLinkedNotes } from "@/noteUtils";
-import { findRelevantNotes } from "@/search/findRelevantNotes";
 import { MiyoClient } from "@/miyo/MiyoClient";
 import {
   getMiyoAbsolutePath,
@@ -8,8 +6,10 @@ import {
   getVaultRelativeMiyoPath,
   shouldUseMiyo,
 } from "@/miyo/miyoUtils";
-import { getSettings } from "@/settings/model";
+import { getBacklinkedNotes, getLinkedNotes } from "@/noteUtils";
+import { findRelevantNotes } from "@/search/findRelevantNotes";
 import VectorStoreManager from "@/search/vectorStoreManager";
+import { CopilotSettings, getSettings } from "@/settings/model";
 
 jest.mock("@/noteUtils", () => ({
   getLinkedNotes: jest.fn(),
@@ -108,15 +108,14 @@ describe("findRelevantNotes", () => {
       miyoServerUrl: "",
       enableMiyo: false,
       enableSemanticSearchV3: false,
-      selfHostModeValidatedAt: null,
-      selfHostValidationCount: 0,
-    } as any);
+      enableSelfHostMode: false,
+    } as unknown as CopilotSettings);
     mockedGetLinkedNotes.mockReturnValue([]);
     mockedGetBacklinkedNotes.mockReturnValue([]);
     mockedGetMiyoFolderPath.mockReturnValue("/vault");
     mockedGetMiyoAbsolutePath.mockImplementation((_: unknown, path: string) => `/vault/${path}`);
     mockedGetVaultRelativeMiyoPath.mockImplementation((_: unknown, path: string) =>
-      path.replace("/vault/", "")
+      path.replace("/vault/", ""),
     );
 
     const source = createMarkdownFile("source.md");
@@ -185,7 +184,7 @@ describe("findRelevantNotes", () => {
       "linked-only.md",
     ]);
     expect(
-      result.find((entry) => entry.document.path === "second.md")?.metadata.similarityScore
+      result.find((entry) => entry.document.path === "second.md")?.metadata.similarityScore,
     ).toBe(0.82);
     expect(mockGetDb).toHaveBeenCalledTimes(1);
     expect(mockGetDocsByEmbedding).toHaveBeenCalledTimes(2);
@@ -199,7 +198,8 @@ describe("findRelevantNotes", () => {
       miyoServerUrl: "http://127.0.0.1:8742",
       enableMiyo: true,
       enableSemanticSearchV3: true,
-    } as any);
+      enableSelfHostMode: true,
+    } as unknown as CopilotSettings);
     mockGetDocumentsByPath.mockResolvedValue([
       {
         id: "chunk-a",
@@ -228,7 +228,7 @@ describe("findRelevantNotes", () => {
 
     expect(result.map((entry) => entry.document.path)).toEqual(["beta.md", "alpha.md"]);
     expect(
-      result.find((entry) => entry.document.path === "alpha.md")?.metadata.similarityScore
+      result.find((entry) => entry.document.path === "alpha.md")?.metadata.similarityScore,
     ).toBe(0.6);
     expect(mockGetDb).not.toHaveBeenCalled();
     expect(mockGetDocumentsByPath).not.toHaveBeenCalled();
@@ -247,7 +247,8 @@ describe("findRelevantNotes", () => {
       miyoServerUrl: "http://127.0.0.1:8742",
       enableMiyo: false,
       enableSemanticSearchV3: true,
-    } as any);
+      enableSelfHostMode: false,
+    } as unknown as CopilotSettings);
     mockGetDocumentsByPath.mockResolvedValue([
       { id: "chunk-a", path: "source.md", content: "source chunk content", embedding: [] },
     ]);
@@ -275,7 +276,8 @@ describe("findRelevantNotes", () => {
       miyoServerUrl: "http://127.0.0.1:8742",
       enableMiyo: true,
       enableSemanticSearchV3: true,
-    } as any);
+      enableSelfHostMode: true,
+    } as unknown as CopilotSettings);
     mockGetDocumentsByPath.mockResolvedValue([
       {
         id: "chunk-a",

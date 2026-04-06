@@ -1,7 +1,7 @@
-import { Pdf4llmResponse } from "@/LLMProviders/brevilabsClient";
-import { logError, logInfo } from "@/logger";
 import { MD5 } from "crypto-js";
 import { TFile } from "obsidian";
+import { logError, logInfo } from "@/logger";
+import { Pdf4llmResponse } from "@/types/serviceResponses";
 
 export class PDFCache {
   private static instance: PDFCache;

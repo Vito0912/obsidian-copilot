@@ -10,11 +10,11 @@ import { EditorView } from "@codemirror/view";
 import type { Editor } from "obsidian";
 import React from "react";
 import { createRoot, Root } from "react-dom/client";
-import { updateDynamicStyleClass, clearDynamicStyleClass } from "@/utils/dom/dynamicStyleManager";
-import { QuickAskPanel } from "./QuickAskPanel";
-import type CopilotPlugin from "@/main";
 import type { ReplaceGuard } from "@/editor/replaceGuard";
 import type { ResizeDirection } from "@/hooks/use-resizable";
+import type CopilotPlugin from "@/main";
+import { clearDynamicStyleClass, updateDynamicStyleClass } from "@/utils/dom/dynamicStyleManager";
+import { QuickAskPanel } from "./QuickAskPanel";
 
 // Layout constants for Quick Ask panel positioning
 const PANEL_MARGIN = 12;
@@ -97,7 +97,11 @@ export class QuickAskOverlay {
    * @param bottomAnchorPos - Bottom anchor (normalized selection.to) for "place below"
    * @param topAnchorPos - Top anchor (selection.from) for "place above" flip target
    */
-  mount(bottomAnchorPos: number, topAnchorPos?: number | null, focusAnchorPos?: number | null): void {
+  mount(
+    bottomAnchorPos: number,
+    topAnchorPos?: number | null,
+    focusAnchorPos?: number | null,
+  ): void {
     this.bottomAnchorPos = bottomAnchorPos;
     this.topAnchorPos = typeof topAnchorPos === "number" ? topAnchorPos : null;
     this.focusAnchorPos = typeof focusAnchorPos === "number" ? focusAnchorPos : null;
@@ -183,7 +187,7 @@ export class QuickAskOverlay {
   updatePosition(
     bottomAnchorPos?: number,
     topAnchorPos?: number | null,
-    focusAnchorPos?: number | null
+    focusAnchorPos?: number | null,
   ): void {
     if (typeof bottomAnchorPos === "number") {
       this.bottomAnchorPos = bottomAnchorPos;
@@ -247,7 +251,7 @@ export class QuickAskOverlay {
         onDragOffset={this.handleDragOffset}
         onResizeStart={this.handleResizeStart}
         hasCustomHeight={this.hasUserResizedHeight}
-      />
+      />,
     );
   }
 
@@ -427,7 +431,7 @@ export class QuickAskOverlay {
    */
   private resolveVisibleAnchors(
     hostRect: DOMRect,
-    scrollRect: DOMRect | undefined
+    scrollRect: DOMRect | undefined,
   ): { bottomRect: AnchorRect | null; topRect: AnchorRect | null; focusRect: AnchorRect | null } {
     const visibleRect = scrollRect ?? hostRect;
 
@@ -457,7 +461,7 @@ export class QuickAskOverlay {
     visibleBottom: number,
     visibleHeight: number,
     heightForClamp: number,
-    minTop: number
+    minTop: number,
   ): number {
     let top: number;
 
@@ -477,7 +481,7 @@ export class QuickAskOverlay {
         this.placementSide = "below";
       } else if (topRect) {
         const aboveY = topRect.top - hostRect.top - PANEL_OFFSET_Y - heightForClamp;
-        const spaceAbove = (topRect.top - hostRect.top) - PANEL_OFFSET_Y - visibleTop;
+        const spaceAbove = topRect.top - hostRect.top - PANEL_OFFSET_Y - visibleTop;
 
         if (spaceAbove >= heightForClamp + PANEL_MARGIN) {
           top = aboveY;
@@ -497,7 +501,7 @@ export class QuickAskOverlay {
     } else if (topRect) {
       // Bottom anchor not visible (selection extends below viewport): place above topRect
       const aboveY = topRect.top - hostRect.top - PANEL_OFFSET_Y - heightForClamp;
-      const spaceAbove = (topRect.top - hostRect.top) - PANEL_OFFSET_Y - visibleTop;
+      const spaceAbove = topRect.top - hostRect.top - PANEL_OFFSET_Y - visibleTop;
 
       if (spaceAbove >= heightForClamp + PANEL_MARGIN) {
         top = aboveY;
@@ -544,7 +548,7 @@ export class QuickAskOverlay {
     // Calculate panel dimensions using constants
     const defaultWidth = Math.min(
       PANEL_DEFAULT_WIDTH_MAX,
-      viewportWidth * PANEL_DEFAULT_WIDTH_RATIO
+      viewportWidth * PANEL_DEFAULT_WIDTH_RATIO,
     );
     const maxWidth = Math.min(PANEL_MAX_WIDTH_MAX, viewportWidth * PANEL_MAX_WIDTH_RATIO);
     // Minimum width adapts to viewport to prevent overflow in narrow panes
@@ -577,7 +581,7 @@ export class QuickAskOverlay {
         : null;
     const caretHeight = Math.min(
       (topCoords?.bottom ?? 0) - (topCoords?.top ?? 0),
-      (bottomCoords?.bottom ?? 0) - (bottomCoords?.top ?? 0)
+      (bottomCoords?.bottom ?? 0) - (bottomCoords?.top ?? 0),
     );
     const isVisualMultiLine =
       !isCursor &&
@@ -626,7 +630,7 @@ export class QuickAskOverlay {
       visibleBottom,
       visibleHeight,
       heightForClamp,
-      minTop
+      minTop,
     );
 
     // Final pass: apply the correct top position
@@ -649,7 +653,7 @@ export class QuickAskOverlay {
    */
   private handleResizeStart = (
     direction: ResizeDirection,
-    start: { x: number; y: number }
+    start: { x: number; y: number },
   ): void => {
     if (this.isResizing) return;
 
@@ -860,7 +864,7 @@ export class QuickAskOverlay {
     // Calculate panel dimensions using constants
     const defaultWidth = Math.min(
       PANEL_DEFAULT_WIDTH_MAX,
-      viewportWidth * PANEL_DEFAULT_WIDTH_RATIO
+      viewportWidth * PANEL_DEFAULT_WIDTH_RATIO,
     );
     const maxWidth = Math.min(PANEL_MAX_WIDTH_MAX, viewportWidth * PANEL_MAX_WIDTH_RATIO);
     // Minimum width adapts to viewport to prevent overflow in narrow panes

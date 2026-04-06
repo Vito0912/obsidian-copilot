@@ -1,9 +1,7 @@
-import { BrevilabsClient } from "@/LLMProviders/brevilabsClient";
+import { z } from "zod";
 import { selfHostYoutube4llm } from "@/LLMProviders/selfHostServices";
-import { isSelfHostModeValid } from "@/plusUtils";
 import { getSettings } from "@/settings/model";
 import { extractAllYoutubeUrls } from "@/utils";
-import { z } from "zod";
 import { createLangChainTool } from "./createLangChainTool";
 
 // Maximum input length to prevent potential DoS attacks
@@ -56,10 +54,12 @@ const youtubeTranscriptionTool = createLangChainTool({
     const results = await Promise.all(
       urls.map(async (url) => {
         try {
-          const response =
-            isSelfHostModeValid() && getSettings().supadataApiKey
-              ? await selfHostYoutube4llm(url)
-              : await BrevilabsClient.getInstance().youtube4llm(url);
+          if (!getSettings().supadataApiKey) {
+            throw new Error(
+              "YouTube transcription requires a Supadata API key. Set it in settings.",
+            );
+          }
+          const response = await selfHostYoutube4llm(url);
 
           // Check if transcript is empty
           if (!response.response.transcript) {
@@ -85,7 +85,7 @@ const youtubeTranscriptionTool = createLangChainTool({
             message: "An error occurred while transcribing the YouTube video",
           };
         }
-      })
+      }),
     );
 
     // Check if at least one transcription was successful

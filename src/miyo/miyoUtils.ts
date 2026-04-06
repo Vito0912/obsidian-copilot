@@ -1,6 +1,5 @@
-import { isSelfHostAccessValid } from "@/plusUtils";
-import { CopilotSettings } from "@/settings/model";
 import { App, FileSystemAdapter, Platform } from "obsidian";
+import { CopilotSettings } from "@/settings/model";
 
 /**
  * Return the user-configured Miyo server URL, or "" to fall back to local service discovery.
@@ -29,7 +28,7 @@ export function getMiyoCustomUrl(settings: CopilotSettings): string {
  * @param settings - Current Copilot settings.
  */
 export function shouldUseMiyo(settings: CopilotSettings): boolean {
-  if (!settings.enableMiyo || !isSelfHostAccessValid()) {
+  if (!settings.enableMiyo) {
     return false;
   }
   return !Platform.isMobile || !!getMiyoCustomUrl(settings);
